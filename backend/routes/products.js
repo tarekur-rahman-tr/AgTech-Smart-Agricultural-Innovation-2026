@@ -1,0 +1,151 @@
+
+import { Router } from 'express';
+import multer from 'multer';
+import cloudinary from '../config/cloudinary.js';
+import pool from '../config/db.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+
+const router = Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPG, PNG or WebP images are allowed.'));
+    }
+  }
+});
+
+function uploadToCloudinary(buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'agtech/products',
+        resource_type: 'image'
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        resolve(result);
+      }
+    );
+
+    stream.end(buffer);
+  });
+}
+
+// View marketplace products
+router.get('/', requireAuth, async (req, res, next) => {
+  try {
+    const where = [];
+    const values = [];
+
+    if (req.query.type) {
+      where.push('p.type=?');
+      values.push(req.query.type);
+    }
+
+    if (req.query.district) {
+      where.push('p.district=?');
+      values.push(req.query.district);
+    }
+
+    if (req.query.maxPrice) {
+      where.push('p.price<=?');
+      values.push(Number(req.query.maxPrice));
+    }
+
+    const sql = `SELECT
+      p.id,p.type,p.title,p.quantity,p.district,p.price,
+      p.image_url,p.image_public_id,u.name AS seller
+      FROM products p
+      JOIN users u ON u.id=p.user_id
+      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+      ORDER BY p.created_at DESC LIMIT 200`;
+
+    const [rows] = await pool.execute(sql, values);
+    res.json(rows);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Add product with Cloudinary image
+router.post(
+  '/',
+  requireAuth,
+  requireRole('farmer', 'business'),
+  upload.single('image'),
+  async (req, res, next) => {
+    let uploadedImage;
+
+    try {
+      const { type, title, quantity = '', district, price } = req.body;
+
+      if (
+        !['crop', 'equipment'].includes(type) ||
+        !title?.trim() ||
+        !district?.trim() ||
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0
+      ) {
+        return res.status(400).json({
+          message: 'Valid type, title, district and positive price are required.'
+        });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({
+          message: 'Please upload a product image.'
+        });
+      }
+
+      // Upload image to Cloudinary first
+      uploadedImage = await uploadToCloudinary(req.file.buffer);
+
+      // Save product details and Cloudinary image information in MySQL
+      const [result] = await pool.execute(
+        `INSERT INTO products
+        (user_id,type,title,quantity,district,price,image_url,image_public_id)
+        VALUES (?,?,?,?,?,?,?,?)`,
+        [
+          req.user.id,
+          type,
+          title.trim(),
+          String(quantity),
+          district.trim(),
+          Number(price),
+          uploadedImage.secure_url,
+          uploadedImage.public_id
+        ]
+      );
+
+      res.status(201).json({
+        id: result.insertId,
+        type,
+        title: title.trim(),
+        quantity: String(quantity),
+        district: district.trim(),
+        price: Number(price),
+        image_url: uploadedImage.secure_url,
+        image_public_id: uploadedImage.public_id,
+        seller: req.user.name
+      });
+    } catch (error) {
+      // Remove uploaded image if saving to MySQL fails
+      if (uploadedImage?.public_id) {
+        try {
+          await cloudinary.uploader.destroy(uploadedImage.public_id);
+        } catch (cleanupError) {
+          console.error('Cloudinary cleanup error:', cleanupError);
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
+export default router;
