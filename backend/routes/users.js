@@ -172,9 +172,15 @@ router.put('/password', async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword || newPassword.length < 6) {
+    if (
+      !currentPassword ||
+      !newPassword ||
+      newPassword.length < 8 ||
+      !/[A-Za-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
       return res.status(400).json({
-        message: 'Provide current password and a new password of at least 6 characters.'
+        message: 'Provide your current password and a new password of at least 8 characters with a letter and a number.'
       });
     }
 

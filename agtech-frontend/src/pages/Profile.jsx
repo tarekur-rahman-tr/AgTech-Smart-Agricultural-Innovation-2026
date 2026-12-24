@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import bdLocations from '../data/bdLocations.json';
+import { useLang } from '../i18n/LanguageContext.jsx';
 import {
   getProfile,
   updateProfile,
@@ -34,6 +35,8 @@ const locationLabel = (item) => {
 
 export default function Profile() {
   const { user, updateUser } = useAuth();
+  const { t } = useLang();
+  const roleKey = { farmer: 'reg_farmer', agronomist: 'reg_agronomist', business: 'reg_business', admin: 'nav_admin' };
 
   const [profile, setProfile] = useState(user || {});
   const [form, setForm] = useState({
@@ -101,12 +104,12 @@ export default function Profile() {
     if (!file) return;
 
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Only JPG, PNG and WebP images are allowed.');
+      setError(t('det_err_type'));
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be smaller than 5 MB.');
+      setError(t('det_err_size'));
       return;
     }
 
@@ -127,9 +130,9 @@ export default function Profile() {
       setProfile((prev) => ({ ...prev, image_url: result.image_url }));
       updateUser({ image_url: result.image_url });
       setPhoto(null);
-      setMessage('Profile photo updated successfully.');
+      setMessage(t('pf_photo_ok'));
     } catch (err) {
-      setError(err.response?.data?.message || 'Photo upload failed.');
+      setError(err.response?.data?.message || t('pf_photo_fail'));
     } finally {
       setLoading(false);
     }
@@ -138,12 +141,12 @@ export default function Profile() {
   
 const getCurrentLocation = async (type = 'home') => {
   if (!navigator.geolocation) {
-    setError('Geolocation is not supported by your browser.');
+    setError(t('pf_geo_unsupported'));
     return;
   }
 
   setError('');
-  setMessage('Getting your current location...');
+  setMessage(t('pf_getting_location'));
 
   navigator.geolocation.getCurrentPosition(
     async ({ coords }) => {
@@ -280,9 +283,9 @@ const getCurrentLocation = async (type = 'home') => {
           ...updatedFields
         }));
 
-        setMessage('Location and available address details captured. Please verify them.');
+        setMessage(t('pf_location_ok'));
       } catch (error) {
-        setMessage('GPS saved, but address lookup failed. Please fill the address manually.');
+        setMessage(t('pf_gps_saved'));
       }
     },
     (err) => {
@@ -290,8 +293,8 @@ const getCurrentLocation = async (type = 'home') => {
 
       setError(
         err.code === 1
-          ? 'Location permission denied. Please allow location access.'
-          : 'Unable to get your current location. Please try again.'
+          ? t('pf_perm_denied')
+          : t('pf_loc_fail')
       );
     },
     {
@@ -314,9 +317,9 @@ const getCurrentLocation = async (type = 'home') => {
   ...result.user
 }));
       setEditing(false);
-      setMessage('Profile updated successfully.');
+      setMessage(t('pf_updated'));
     } catch (err) {
-      setError(err.response?.data?.message || 'Profile update failed.');
+      setError(err.response?.data?.message || t('pf_update_fail'));
     } finally {
       setLoading(false);
     }
@@ -332,7 +335,7 @@ const getCurrentLocation = async (type = 'home') => {
       setMessage(result.message);
       setPasswords({ currentPassword: '', newPassword: '' });
     } catch (err) {
-      setError(err.response?.data?.message || 'Password update failed.');
+      setError(err.response?.data?.message || t('pf_pw_fail'));
     } finally {
       setLoading(false);
     }
@@ -340,7 +343,7 @@ const getCurrentLocation = async (type = 'home') => {
 
   const handleDeleteAccount = async () => {
     const confirmed = window.confirm(
-      'Are you sure you want to permanently delete your account?'
+      t('pf_confirm_delete')
     );
 
     if (!confirmed) return;
@@ -351,7 +354,7 @@ const getCurrentLocation = async (type = 'home') => {
       localStorage.removeItem('token');
       window.location.href = '/login';
     } catch (err) {
-      setError(err.response?.data?.message || 'Account deletion failed.');
+      setError(err.response?.data?.message || t('pf_delete_fail'));
       setLoading(false);
     }
   };
@@ -359,9 +362,9 @@ const getCurrentLocation = async (type = 'home') => {
   return (
     <div className="container" style={{ maxWidth: 1000 }}>
       <div style={{ marginBottom: 28 }}>
-        <h1 className="title">My Profile</h1>
+        <h1 className="title">{t('pf_title')}</h1>
         <p style={{ color: '#64748b' }}>
-          Manage your personal information and account settings.
+          {t('pf_sub')}
         </p>
       </div>
 
@@ -397,7 +400,7 @@ const getCurrentLocation = async (type = 'home') => {
           />
 
           <div style={{ flex: 1 }}>
-            <h2 style={{ margin: '0 0 6px' }}>{profile.name || 'User'}</h2>
+            <h2 style={{ margin: '0 0 6px' }}>{profile.name || t('pf_user')}</h2>
             <p style={{ margin: '0 0 6px', color: '#64748b' }}>
               {profile.email}
             </p>
@@ -410,7 +413,7 @@ const getCurrentLocation = async (type = 'home') => {
               textTransform: 'capitalize',
               fontSize: 13
             }}>
-              {profile.role || 'User'}
+              {roleKey[profile.role] ? t(roleKey[profile.role]) : (profile.role || t('pf_user'))}
             </span>
           </div>
 
@@ -419,7 +422,7 @@ const getCurrentLocation = async (type = 'home') => {
               display: 'inline-block',
               cursor: 'pointer'
             }}>
-              Choose Photo
+              {t('pf_choose_photo')}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -435,7 +438,7 @@ const getCurrentLocation = async (type = 'home') => {
                 disabled={loading}
                 style={{ marginLeft: 8 }}
               >
-                Upload
+                {t('pf_upload')}
               </button>
             )}
           </div>
@@ -450,7 +453,7 @@ const getCurrentLocation = async (type = 'home') => {
           flexWrap: 'wrap',
           gap: 12
         }}>
-          <h2>Personal Information</h2>
+          <h2>{t('pf_personal')}</h2>
           <button
             className="btn"
             onClick={() => {
@@ -459,7 +462,7 @@ const getCurrentLocation = async (type = 'home') => {
               setError('');
             }}
           >
-            {editing ? 'Cancel' : 'Edit Profile'}
+            {editing ? t('pf_cancel') : t('pf_edit')}
           </button>
         </div>
 
@@ -470,7 +473,7 @@ const getCurrentLocation = async (type = 'home') => {
           marginTop: 20
         }}>
           <div>
-            <strong>Full Name</strong>
+            <strong>{t('pf_full_name')}</strong>
             {editing ? (
               <input
                 value={form.name}
@@ -480,12 +483,12 @@ const getCurrentLocation = async (type = 'home') => {
           </div>
 
           <div>
-            <strong>Email Address</strong>
+            <strong>{t('pf_email')}</strong>
             <p>{profile.email || 'Not set'}</p>
           </div>
 
           <div>
-            <strong>Phone Number</strong>
+            <strong>{t('pf_phone')}</strong>
             {editing ? (
               <input
                 value={form.phone}
@@ -495,7 +498,7 @@ const getCurrentLocation = async (type = 'home') => {
           </div>
 
           <div>
-            <strong>District</strong>
+            <strong>{t('pf_district')}</strong>
             {editing ? (
               <input
                 value={form.district}
@@ -505,14 +508,14 @@ const getCurrentLocation = async (type = 'home') => {
           </div>
 
           <div>
-            <strong>Account Role</strong>
+            <strong>{t('pf_role')}</strong>
             <p style={{ textTransform: 'capitalize' }}>
-              {profile.role || 'Not set'}
+              {roleKey[profile.role] ? t(roleKey[profile.role]) : (profile.role || t('pf_notset'))}
             </p>
           </div>
             <div style={{ gridColumn: '1 / -1', marginTop: 20 }}>
   
-  <h3>Home Address</h3>
+  <h3>{t('pf_home')}</h3>
 
   {editing ? (
     <div style={{
@@ -521,7 +524,7 @@ const getCurrentLocation = async (type = 'home') => {
       gap: 16
     }}>
       <div>
-        <strong>Division</strong>
+        <strong>{t('pf_division')}</strong>
         <select
           value={form.division}
           onChange={(e) => setForm({
@@ -532,7 +535,7 @@ const getCurrentLocation = async (type = 'home') => {
             union_name: ''
           })}
         >
-          <option value="">Select Division</option>
+          <option value="">{t('pf_select_division')}</option>
           {bdLocations.map((division) => (
             <option key={division.id} value={division.name}>
               {locationLabel(division)}
@@ -542,7 +545,7 @@ const getCurrentLocation = async (type = 'home') => {
       </div>
 
       <div>
-        <strong>District</strong>
+        <strong>{t('pf_district')}</strong>
         <select
           value={form.district}
           disabled={!form.division}
@@ -553,7 +556,7 @@ const getCurrentLocation = async (type = 'home') => {
             union_name: ''
           })}
         >
-          <option value="">Select District</option>
+          <option value="">{t('pf_select_district')}</option>
           {getDistricts(form.division).map((district) => (
             <option key={district.id} value={district.name}>
               {locationLabel(district)}
@@ -563,7 +566,7 @@ const getCurrentLocation = async (type = 'home') => {
       </div>
 
       <div>
-        <strong>Upazila</strong>
+        <strong>{t('pf_upazila')}</strong>
         <select
           value={form.upazila}
           disabled={!form.district}
@@ -573,7 +576,7 @@ const getCurrentLocation = async (type = 'home') => {
             union_name: ''
           })}
         >
-          <option value="">Select Upazila</option>
+          <option value="">{t('pf_select_upazila')}</option>
           {getUpazilas(form.division, form.district).map((upazila) => (
             <option key={upazila.id} value={upazila.name}>
               {locationLabel(upazila)}
@@ -583,7 +586,7 @@ const getCurrentLocation = async (type = 'home') => {
       </div>
 
       <div>
-        <strong>Union</strong>
+        <strong>{t('pf_union')}</strong>
         <select
           value={form.union_name}
           disabled={!form.upazila}
@@ -592,7 +595,7 @@ const getCurrentLocation = async (type = 'home') => {
             union_name: e.target.value
           })}
         >
-          <option value="">Select Union</option>
+          <option value="">{t('pf_select_union')}</option>
           {getUnions(form.division, form.district, form.upazila).map((union) => (
             <option key={union.id} value={union.name}>
               {locationLabel(union)}
@@ -602,20 +605,20 @@ const getCurrentLocation = async (type = 'home') => {
       </div>
 
       {[
-        ['Village', 'village'],
-        ['Post Office', 'post_office'],
-        ['Postal Code', 'postal_code'],
-        ['House / Road / Address Details', 'address_details']
+        ['pf_village', 'village'],
+        ['pf_post_office', 'post_office'],
+        ['pf_postal_code', 'postal_code'],
+        ['pf_address_edit', 'address_details']
       ].map(([label, field]) => (
         <div key={field}>
-          <strong>{label}</strong>
+          <strong>{t(label)}</strong>
           <input
             value={form[field] || ''}
             onChange={(e) => setForm({
               ...form,
               [field]: e.target.value
             })}
-            placeholder={label}
+            placeholder={t(label)}
           />
         </div>
       ))}
@@ -625,14 +628,14 @@ const getCurrentLocation = async (type = 'home') => {
     className="btn"
     onClick={() => getCurrentLocation('home')}
   >
-    Use My Current Location
+    {t('pf_use_location')}
   </button>
 
   {form.latitude != null && form.longitude != null && (
     <p>
-      Latitude: {form.latitude}
+      {t('pf_latitude')} {form.latitude}
       <br />
-      Longitude: {form.longitude}
+      {t('pf_longitude')} {form.longitude}
     </p>
   )}
       </div>
@@ -644,18 +647,18 @@ const getCurrentLocation = async (type = 'home') => {
       gap: 16
     }}>
       {[
-        ['Division', profile.division],
-        ['District', profile.district],
-        ['Upazila', profile.upazila],
-        ['Union', profile.union_name],
-        ['Village', profile.village],
-        ['Post Office', profile.post_office],
-        ['Postal Code', profile.postal_code],
-        ['Address Details', profile.address_details]
+        ['pf_division', profile.division],
+        ['pf_district', profile.district],
+        ['pf_upazila', profile.upazila],
+        ['pf_union', profile.union_name],
+        ['pf_village', profile.village],
+        ['pf_post_office', profile.post_office],
+        ['pf_postal_code', profile.postal_code],
+        ['pf_address_details', profile.address_details]
       ].map(([label, value]) => (
         <div key={label}>
-          <strong>{label}</strong>
-          <p>{value || 'Not set'}</p>
+          <strong>{t(label)}</strong>
+          <p>{value || t('pf_notset')}</p>
         </div>
       ))}
     </div>
@@ -663,7 +666,7 @@ const getCurrentLocation = async (type = 'home') => {
 </div>
     {profile.role === 'farmer' && (
   <div style={{ gridColumn: '1 / -1', marginTop: 28 }}>
-    <h3>Farm Information & Location</h3>
+    <h3>{t('pf_farm_info')}</h3>
 
     {editing ? (
       <div style={{
@@ -672,19 +675,19 @@ const getCurrentLocation = async (type = 'home') => {
         gap: 16
       }}>
         <div>
-          <strong>Farm Name</strong>
+          <strong>{t('pf_farm_name')}</strong>
           <input
             value={form.farm_name}
             onChange={(e) => setForm({
               ...form,
               farm_name: e.target.value
             })}
-            placeholder="Enter farm name"
+            placeholder={t('pf_enter_farm_name')}
           />
         </div>
 
         <div>
-          <strong>Farm Division</strong>
+          <strong>{t('pf_farm_division')}</strong>
           <select
             value={form.farm_division}
             onChange={(e) => setForm({
@@ -695,7 +698,7 @@ const getCurrentLocation = async (type = 'home') => {
               farm_union: ''
             })}
           >
-            <option value="">Select Division</option>
+            <option value="">{t('pf_select_division')}</option>
             {bdLocations.map((division) => (
               <option key={division.id} value={division.name}>
                 {locationLabel(division)}
@@ -705,7 +708,7 @@ const getCurrentLocation = async (type = 'home') => {
         </div>
 
         <div>
-          <strong>Farm District</strong>
+          <strong>{t('pf_farm_district')}</strong>
           <select
             value={form.farm_district}
             disabled={!form.farm_division}
@@ -716,7 +719,7 @@ const getCurrentLocation = async (type = 'home') => {
               farm_union: ''
             })}
           >
-            <option value="">Select District</option>
+            <option value="">{t('pf_select_district')}</option>
             {getDistricts(form.farm_division).map((district) => (
               <option key={district.id} value={district.name}>
                 {locationLabel(district)}
@@ -726,7 +729,7 @@ const getCurrentLocation = async (type = 'home') => {
         </div>
 
         <div>
-          <strong>Farm Upazila</strong>
+          <strong>{t('pf_farm_upazila')}</strong>
           <select
             value={form.farm_upazila}
             disabled={!form.farm_district}
@@ -736,7 +739,7 @@ const getCurrentLocation = async (type = 'home') => {
               farm_union: ''
             })}
           >
-            <option value="">Select Upazila</option>
+            <option value="">{t('pf_select_upazila')}</option>
             {getUpazilas(
               form.farm_division,
               form.farm_district
@@ -749,7 +752,7 @@ const getCurrentLocation = async (type = 'home') => {
         </div>
 
         <div>
-          <strong>Farm Union</strong>
+          <strong>{t('pf_farm_union')}</strong>
           <select
             value={form.farm_union}
             disabled={!form.farm_upazila}
@@ -758,7 +761,7 @@ const getCurrentLocation = async (type = 'home') => {
               farm_union: e.target.value
             })}
           >
-            <option value="">Select Union</option>
+            <option value="">{t('pf_select_union')}</option>
             {getUnions(
               form.farm_division,
               form.farm_district,
@@ -772,17 +775,17 @@ const getCurrentLocation = async (type = 'home') => {
         </div>
 
         {[
-          ['Farm Village', 'farm_village'],
-          ['Farm Post Office', 'farm_post_office'],
-          ['Farm Postal Code', 'farm_postal_code'],
-          ['Farm Address Details', 'farm_address_details'],
-          ['Farm Size', 'farm_size'],
-          ['Farm Size Unit (Acre / Bigha / Hectare)', 'farm_size_unit'],
-          ['Main Crops', 'main_crops'],
-          ['Farming Experience (Years)', 'farming_experience']
+          ['pf_farm_village', 'farm_village'],
+          ['pf_farm_post_office', 'farm_post_office'],
+          ['pf_farm_postal_code', 'farm_postal_code'],
+          ['pf_farm_address', 'farm_address_details'],
+          ['pf_farm_size', 'farm_size'],
+          ['pf_farm_size_unit_edit', 'farm_size_unit'],
+          ['pf_main_crops', 'main_crops'],
+          ['pf_experience_edit', 'farming_experience']
         ].map(([label, field]) => (
           <div key={field}>
-            <strong>{label}</strong>
+            <strong>{t(label)}</strong>
             <input
               type={
                 ['farm_size', 'farming_experience'].includes(field)
@@ -795,7 +798,7 @@ const getCurrentLocation = async (type = 'home') => {
                 ...form,
                 [field]: e.target.value
               })}
-              placeholder={label}
+              placeholder={t(label)}
             />
           </div>
         ))}
@@ -806,15 +809,15 @@ const getCurrentLocation = async (type = 'home') => {
             className="btn"
             onClick={() => getCurrentLocation('farm')}
           >
-            Use Current Farm Location
+            {t('pf_use_farm_location')}
           </button>
 
           {form.farm_latitude != null &&
             form.farm_longitude != null && (
               <p>
-                Latitude: {form.farm_latitude}
+                {t('pf_latitude')} {form.farm_latitude}
                 <br />
-                Longitude: {form.farm_longitude}
+                {t('pf_longitude')} {form.farm_longitude}
               </p>
             )}
         </div>
@@ -826,23 +829,23 @@ const getCurrentLocation = async (type = 'home') => {
         gap: 16
       }}>
         {[
-          ['Farm Name', profile.farm_name],
-          ['Division', profile.farm_division],
-          ['District', profile.farm_district],
-          ['Upazila', profile.farm_upazila],
-          ['Union', profile.farm_union],
-          ['Village', profile.farm_village],
-          ['Post Office', profile.farm_post_office],
-          ['Postal Code', profile.farm_postal_code],
-          ['Address Details', profile.farm_address_details],
-          ['Farm Size', profile.farm_size],
-          ['Size Unit', profile.farm_size_unit],
-          ['Main Crops', profile.main_crops],
-          ['Farming Experience', profile.farming_experience]
+          ['pf_farm_name', profile.farm_name],
+          ['pf_division', profile.farm_division],
+          ['pf_district', profile.farm_district],
+          ['pf_upazila', profile.farm_upazila],
+          ['pf_union', profile.farm_union],
+          ['pf_village', profile.farm_village],
+          ['pf_post_office', profile.farm_post_office],
+          ['pf_postal_code', profile.farm_postal_code],
+          ['pf_address_details', profile.farm_address_details],
+          ['pf_farm_size', profile.farm_size],
+          ['pf_size_unit', profile.farm_size_unit],
+          ['pf_main_crops', profile.main_crops],
+          ['pf_experience', profile.farming_experience]
         ].map(([label, value]) => (
           <div key={label}>
-            <strong>{label}</strong>
-            <p>{value || 'Not set'}</p>
+            <strong>{t(label)}</strong>
+            <p>{value || t('pf_notset')}</p>
           </div>
         ))}
       </div>
@@ -858,13 +861,13 @@ const getCurrentLocation = async (type = 'home') => {
             disabled={loading}
             style={{ marginTop: 20 }}
           >
-            {loading ? 'Saving...' : 'Save Changes'}
+            {loading ? t('pf_saving') : t('pf_save')}
           </button>
         )}
       </div>
 
       <div className="card" style={{ padding: 24, marginBottom: 24 }}>
-        <h2>Change Password</h2>
+        <h2>{t('pf_change_pw')}</h2>
 
         <form onSubmit={handlePasswordChange}>
           <div style={{
@@ -875,7 +878,7 @@ const getCurrentLocation = async (type = 'home') => {
           }}>
             <input
               type="password"
-              placeholder="Current password"
+              placeholder={t('pf_current_pw')}
               value={passwords.currentPassword}
               onChange={(e) => setPasswords({
                 ...passwords,
@@ -886,8 +889,8 @@ const getCurrentLocation = async (type = 'home') => {
 
             <input
               type="password"
-              placeholder="New password (minimum 6 characters)"
-              minLength={6}
+              placeholder={t('pf_new_pw')}
+              minLength={8}
               value={passwords.newPassword}
               onChange={(e) => setPasswords({
                 ...passwords,
@@ -898,7 +901,7 @@ const getCurrentLocation = async (type = 'home') => {
           </div>
 
           <button className="btn" type="submit" disabled={loading}>
-            Update Password
+            {t('pf_update_pw')}
           </button>
         </form>
       </div>
@@ -907,15 +910,15 @@ const getCurrentLocation = async (type = 'home') => {
         padding: 24,
         border: '1px solid #fecaca'
       }}>
-        <h2 style={{ color: '#dc2626' }}>Danger Zone</h2>
-        <p>Deleting your account is permanent and cannot be undone.</p>
+        <h2 style={{ color: '#dc2626' }}>{t('pf_danger')}</h2>
+        <p>{t('pf_danger_text')}</p>
         <button
           className="btn"
           onClick={handleDeleteAccount}
           disabled={loading}
           style={{ background: '#dc2626', color: 'white' }}
         >
-          Delete My Account
+          {t('pf_delete')}
         </button>
       </div>
     </div>

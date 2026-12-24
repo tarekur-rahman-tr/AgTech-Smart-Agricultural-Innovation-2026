@@ -12,6 +12,22 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
+// If the saved login has expired, clear it and go to the login page
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url = error.config?.url || '';
+    const isLoginCall = url.includes('/auth/login') || url.includes('/auth/register');
+    const sentToken = Boolean(error.config?.headers?.Authorization);
+    if (error.response?.status === 401 && !isLoginCall && sentToken) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      if (window.location.pathname !== '/login') window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
+
 const wait = (ms = 500) => new Promise((r) => setTimeout(r, ms));
 // Use sample data in mock mode, otherwise call the real backend
 const run = async (mockFn, realFn) => (USE_MOCK ? (await wait(), mockFn()) : (await realFn()).data);
@@ -21,9 +37,22 @@ export const login = (d) => run(
   () => ({ token: 'demo-token', user: { id: 1, name: 'Demo Farmer', email: d.email, role: 'farmer', district: 'Dhaka' } }),
   () => http.post('/auth/login', d));
 export const register = (d) => run(
-  () => ({ token: 'demo-token', user: { id: 1, name: d.name, email: d.email, role: 'farmer', district: d.district } }),
-  () => http.post('/auth/register', d));
-
+  () => ({
+    token: 'demo-token',
+    user: {
+      id: 1,
+      name: d.name,
+      email: d.email,
+      role: d.role || 'farmer',
+      district: d.district,
+      division: d.division,
+      upazila: d.upazila,
+      union_name: d.union_name,
+      village: d.village
+    }
+  }),
+  () => http.post('/auth/register', d)
+);
 // ---- Diseases ----
 export const getDiseases = () => run(() => mock.diseases, () => http.get('/diseases'));
 
@@ -47,6 +76,27 @@ export const askQuestion = (question) => run(() => {
   mock.questions.unshift(q);
   return q;
 }, () => http.post('/questions', { question }));
+
+export const answerQuestion = (id, answer) => run(() => {
+  const q = mock.questions.find((x) => x.id === id);
+  if (q) { q.answer = answer; q.status = 'answered'; q.agronomist = 'You'; }
+  return q;
+}, () => http.put(`/questions/${id}/answer`, { answer }));
+
+export const reportItem = (type, id, reason) => run(() => ({}), () => http.post('/reports', { type, id, reason }));
+export const editProductImage = (id, file) => run(() => ({}), () => {
+  const form = new FormData();
+  form.append('image', file);
+  return http.put(`/products/${id}/image`, form);
+});
+export const editQuestion = (id, question) => run(() => ({}), () => http.put(`/questions/${id}`, { question }));
+export const editPost = (id, title, body) => run(() => ({}), () => http.put(`/posts/${id}`, { title, body }));
+export const editComment = (postId, commentId, text) => run(() => ({}), () => http.put(`/posts/${postId}/comments/${commentId}`, { text }));
+export const editProduct = (id, data) => run(() => ({}), () => http.put(`/products/${id}`, data));
+export const deleteQuestion = (id) => run(() => ({}), () => http.delete(`/questions/${id}`));
+export const deletePost = (id) => run(() => ({}), () => http.delete(`/posts/${id}`));
+export const deleteComment = (postId, commentId) => run(() => ({}), () => http.delete(`/posts/${postId}/comments/${commentId}`));
+export const deleteProduct = (id) => run(() => ({}), () => http.delete(`/products/${id}`));
 
 // ---- Marketplace ----
 export const getProducts = (params) => run(
@@ -106,7 +156,11 @@ export const deleteAccount = () => run(
 );
 
 // ---- Weather ----
-export const getWeather = (district) => run(() => mock.makeWeather(district), () => http.get('/weather', { params: { district } }));
+// getWeather('Dhaka') or getWeather({ district, upazila }) or getWeather({ lat, lon })
+export const getWeather = (place) => {
+  const params = typeof place === 'string' ? { district: place } : place;
+  return run(() => mock.makeWeather(params.district || 'Dhaka'), () => http.get('/weather', { params }));
+};
 
 
 // ---- AI detection ----
@@ -128,5 +182,17 @@ export const detectDisease = (file, crop) => run(
   }
 );
 
+
+// ---- Admin ----
+export const adminStats = () => run(() => ({ users: 0, products: 0, posts: 0, pendingQuestions: 0 }), () => http.get('/admin/stats'));
+export const adminList = (what) => run(() => [], () => http.get(`/admin/${what}`));
+export const adminDelete = (what, id) => run(() => ({}), () => http.delete(`/admin/${what}/${id}`));
+export const adminAddDisease = (d) => run(() => ({}), () => http.post('/admin/diseases', d));
+
+export const getDetectionStatus = () => run(
+  () => ({ online: true, modelsReady: true, availableCrops: [] }),
+  () => http.get('/detect/status')
+);
+export const getDetectionHistory = () => run(() => [], () => http.get('/detect/history'));
 
 export const districts = mock.districts;

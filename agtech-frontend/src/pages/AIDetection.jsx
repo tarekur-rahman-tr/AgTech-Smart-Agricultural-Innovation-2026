@@ -1,29 +1,45 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { detectDisease } from '../services/api.js';
+import { detectDisease, getDetectionHistory, getDetectionStatus } from '../services/api.js';
 import Loader from '../components/Loader.jsx';
+import { useLang } from '../i18n/LanguageContext.jsx';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+// Crops the AI can check. The first ones are the most important in Bangladesh.
 const CROPS = [
-  'Apple',
-  'Blueberry',
-  'Cherry',
-  'Corn',
-  'Grape',
-  'Orange',
-  'Peach',
-  'Bell Pepper',
-  'Potato',
-  'Raspberry',
-  'Soybean',
-  'Squash',
-  'Strawberry',
-  'Tomato'
+  { value: 'Rice', bn: 'ধান' },
+  { value: 'Wheat', bn: 'গম' },
+  { value: 'Tomato', bn: 'টমেটো' },
+  { value: 'Potato', bn: 'আলু' },
+  { value: 'Corn', bn: 'ভুট্টা' },
+  { value: 'Soybean', bn: 'সয়াবিন' },
+  { value: 'Bell Pepper', bn: 'ক্যাপসিকাম' },
+  { value: 'Apple', bn: 'আপেল' },
+  { value: 'Blueberry', bn: 'ব্লুবেরি' },
+  { value: 'Cherry', bn: 'চেরি' },
+  { value: 'Grape', bn: 'আঙুর' },
+  { value: 'Orange', bn: 'কমলা' },
+  { value: 'Peach', bn: 'পীচ' },
+  { value: 'Raspberry', bn: 'র‍্যাস্পবেরি' },
+  { value: 'Squash', bn: 'স্কোয়াশ' },
+  { value: 'Strawberry', bn: 'স্ট্রবেরি' },
 ];
 
+// "Rice___Leaf_Blast" -> "Rice - Leaf Blast"
+const niceLabel = (label) =>
+  String(label || '').replace(/___/g, ' - ').replace(/_/g, ' ').trim();
+
 export default function AIDetection() {
+  const { t } = useLang();
+  const [history, setHistory] = useState([]);
+  const loadHistory = () => getDetectionHistory().then(setHistory).catch(() => {});
+  const [aiStatus, setAiStatus] = useState(null);
+  useEffect(() => {
+    loadHistory();
+    getDetectionStatus().then(setAiStatus).catch(() => setAiStatus({ online: false }));
+  }, []);
   const [file, setFile] = useState(null);
   const [crop, setCrop] = useState('');
   const [preview, setPreview] = useState('');
@@ -36,11 +52,11 @@ export default function AIDetection() {
     if (!f) return;
 
     if (!TYPES.includes(f.type)) {
-      return setError('Upload JPG, PNG or WebP.');
+      return setError(t('det_err_type'));
     }
 
     if (f.size > 5 * 1024 * 1024) {
-      return setError('Image must be smaller than 5 MB.');
+      return setError(t('det_err_size'));
     }
 
     setError('');
@@ -51,11 +67,11 @@ export default function AIDetection() {
 
   const detect = async () => {
     if (!crop) {
-      return setError('Please select a crop first.');
+      return setError(t('det_err_crop'));
     }
 
     if (!file) {
-      return setError('Choose a leaf photo first.');
+      return setError(t('det_err_photo'));
     }
 
     setError('');
@@ -65,11 +81,12 @@ export default function AIDetection() {
     try {
       const data = await detectDisease(file, crop);
       setResult(data);
+      loadHistory();
     } catch (err) {
       console.error(err);
       setError(
         err.response?.data?.message ||
-        'Detection failed. Check your connection and try again.'
+        t('det_err_failed')
       );
     } finally {
       setLoading(false);
@@ -80,7 +97,14 @@ export default function AIDetection() {
 
   return (
     <div className="container">
-      <h1 className="title">AI Disease Detection</h1>
+      <h1 className="title">{t('det_title')}</h1>
+
+      {aiStatus && !aiStatus.online && (
+        <div className="alert" role="alert">{t('det_offline')}</div>
+      )}
+      {aiStatus?.online && !aiStatus.modelsReady && (
+        <div className="alert" role="alert">{t('det_partial')}</div>
+      )}
 
       {error && <div className="alert" role="alert">{error}</div>}
 
@@ -99,7 +123,7 @@ export default function AIDetection() {
             gap: 16
           }}
         >
-          <p><strong>Select Your Crop</strong></p>
+          <p><strong>{t('det_select_crop')}</strong></p>
 
           <select
             value={crop}
@@ -111,10 +135,10 @@ export default function AIDetection() {
             className="input"
             style={{ width: '100%', padding: 12 }}
           >
-            <option value="">Choose a crop</option>
+            <option value="">{t('det_choose_crop')}</option>
             {CROPS.map((item) => (
-              <option key={item} value={item}>
-                {item}
+              <option key={item.value} value={item.value}>
+                {item.value} / {item.bn}
               </option>
             ))}
           </select>
@@ -125,15 +149,15 @@ export default function AIDetection() {
           >
             {preview
               ? <img src={preview} alt="Selected leaf" />
-              : 'Leaf photo preview'}
+              : t('det_preview')}
           </div>
 
           <p className="muted">
-            Upload a clear photo of the affected leaf.
+            {t('det_upload_hint')}
           </p>
 
           <label className="btn outline" style={{ cursor: 'pointer' }}>
-            Choose photo
+            {t('det_choose_photo')}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -152,18 +176,19 @@ export default function AIDetection() {
             onClick={detect}
             disabled={loading}
           >
-            {loading ? 'Detecting…' : 'Detect Disease'}
+            {loading ? t('det_btn_busy') : t('det_btn')}
           </button>
         </div>
 
         <div className="card" style={{ gap: 14 }}>
-          <p className="muted">Result</p>
+          <p className="muted">{t('det_result')}</p>
 
           {loading && <Loader />}
+          {loading && <p className="muted">{t('det_loading_note')}</p>}
 
           {!loading && !result && (
             <p className="muted">
-              Your diagnosis will appear here.
+              {t('det_placeholder')}
             </p>
           )}
 
@@ -171,21 +196,21 @@ export default function AIDetection() {
             <>
               <h2 style={{ fontSize: 28, color: 'var(--g9)' }}>
                 {isConfident
-                  ? result.disease
-                  : 'Not Sure — Low Confidence'}
+                  ? niceLabel(result.disease)
+                  : t('det_not_sure')}
               </h2>
 
-              <p><strong>Selected Crop:</strong> {result.crop}</p>
+              <p><strong>{t('det_selected_crop')}</strong> {result.crop}</p>
 
               <p style={{ fontSize: 20 }}>
-                Confidence: {result.confidence}%
+                {t('det_confidence')} {result.confidence}%
               </p>
 
               <p className="muted">{result.message}</p>
 
               {result.predictions?.length > 0 && (
                 <>
-                  <h3>Top Predictions</h3>
+                  <h3>{t('det_top')}</h3>
 
                   {result.predictions.map((item, index) => (
                     <div
@@ -196,9 +221,9 @@ export default function AIDetection() {
                         background: 'var(--surface, #f3f6f1)'
                       }}
                     >
-                      <strong>{index + 1}. {item.label}</strong>
+                      <strong>{index + 1}. {niceLabel(item.label)}</strong>
                       <p className="muted">
-                        Confidence: {item.confidence}%
+                        {t('det_confidence')} {item.confidence}%
                       </p>
                     </div>
                   ))}
@@ -207,17 +232,11 @@ export default function AIDetection() {
 
               {isConfident ? (
                 <>
-                  <h3>Treatment</h3>
-                  <p className="muted">
-                    No verified treatment information is available yet.
-                    Consult an agricultural expert before applying treatment.
-                  </p>
+                  <h3>{t('det_treatment')}</h3>
+                  <p className="muted">{t('det_no_treatment')}</p>
                 </>
               ) : (
-                <p className="muted">
-                  No treatment recommendation is provided because
-                  the prediction is uncertain.
-                </p>
+                <p className="muted">{t('det_uncertain')}</p>
               )}
 
               <Link
@@ -225,11 +244,26 @@ export default function AIDetection() {
                 to="/ask-expert"
                 style={{ alignSelf: 'flex-start' }}
               >
-                Ask an agronomist
+                {t('det_ask')}
               </Link>
             </>
           )}
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 24 }}>
+        <h3>{t('hist_title')}</h3>
+        {history.length === 0 && <p className="muted">{t('hist_none')}</p>}
+        {history.map((h) => (
+          <p key={h.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <span>
+              <strong>{h.crop}</strong> — {h.disease ? niceLabel(h.disease) : t('hist_unsure')}
+            </span>
+            <span className="muted">
+              {h.confidence}% · {String(h.created_at).slice(0, 10)}
+            </span>
+          </p>
+        ))}
       </div>
     </div>
   );

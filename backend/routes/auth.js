@@ -14,6 +14,10 @@ router.post('/register', async (req, res, next) => {
       password,
       phone = '',
       district = '',
+      division = '',
+      upazila = '',
+      union_name = '',
+      village = '',
       role = 'farmer'
     } = req.body;
 
@@ -23,9 +27,21 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    if (password.length < 6) {
+    if (
+      password.length < 8 ||
+      !/[A-Za-z]/.test(password) ||
+      !/[0-9]/.test(password)
+    ) {
       return res.status(400).json({
-        message: 'Password must be at least 6 characters.'
+        message: 'Password must be at least 8 characters and include a letter and a number.'
+      });
+    }
+
+    // Address fields must be text and not absurdly long
+    const place = [division, district, upazila, union_name, village];
+    if (place.some((v) => typeof v !== 'string' || v.trim().length > 80)) {
+      return res.status(400).json({
+        message: 'Address fields must be text of at most 80 characters.'
       });
     }
 
@@ -54,14 +70,18 @@ router.post('/register', async (req, res, next) => {
 
     const [result] = await pool.execute(
       `INSERT INTO users
-       (name, email, password_hash, phone, district, role)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+       (name, email, password_hash, phone, district, division, upazila, union_name, village, role)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         name.trim(),
         normalizedEmail,
         hash,
         phone.trim(),
         district.trim(),
+        division.trim(),
+        upazila.trim(),
+        union_name.trim(),
+        village.trim(),
         role
       ]
     );
@@ -71,7 +91,11 @@ router.post('/register', async (req, res, next) => {
       name: name.trim(),
       email: normalizedEmail,
       phone,
-      district,
+      district: district.trim(),
+      division: division.trim(),
+      upazila: upazila.trim(),
+      union_name: union_name.trim(),
+      village: village.trim(),
       role
     };
 

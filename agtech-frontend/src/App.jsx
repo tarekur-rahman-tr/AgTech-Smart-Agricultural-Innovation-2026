@@ -15,6 +15,7 @@ import AIDetection from './pages/AIDetection.jsx';
 import Marketplace from './pages/Marketplace.jsx';
 import Weather from './pages/Weather.jsx';
 import Profile from './pages/Profile.jsx';
+import Admin from './pages/Admin.jsx';
 
 const farmer = ['farmer'];
 const farmerAndAgronomist = ['farmer', 'agronomist'];
@@ -44,7 +45,7 @@ export default function App() {
           <Route
             path="/ai-detection"
             element={
-              <ProtectedRoute roles={farmerAndAgronomist}>
+              <ProtectedRoute roles={everyone}>
                 <AIDetection />
               </ProtectedRoute>
             }
@@ -53,7 +54,7 @@ export default function App() {
           <Route
             path="/weather"
             element={
-              <ProtectedRoute roles={farmer}>
+              <ProtectedRoute roles={everyone}>
                 <Weather />
               </ProtectedRoute>
             }
@@ -62,7 +63,7 @@ export default function App() {
           <Route
             path="/diseases"
             element={
-              <ProtectedRoute roles={agronomist}>
+              <ProtectedRoute roles={everyone}>
                 <Diseases />
               </ProtectedRoute>
             }
@@ -71,7 +72,7 @@ export default function App() {
           <Route
             path="/ask-expert"
             element={
-              <ProtectedRoute roles={agronomist}>
+              <ProtectedRoute roles={everyone}>
                 <AskExpert />
               </ProtectedRoute>
             }
@@ -89,8 +90,17 @@ export default function App() {
           <Route
             path="/marketplace"
             element={
-              <ProtectedRoute roles={['farmer', 'business']}>
+              <ProtectedRoute roles={everyone}>
                 <Marketplace />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute roles={['admin']}>
+                <Admin />
               </ProtectedRoute>
             }
           />

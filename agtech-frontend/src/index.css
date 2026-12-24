@@ -42,3 +42,13 @@ label{font-weight:600;display:flex;flex-direction:column;gap:6px}
 .big-temp{font-size:56px;font-weight:700}
 .forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
 .price{font-weight:700;color:var(--g9)}
+
+/* three-dot options menu */
+.opt{position:relative;display:inline-block}
+.opt-btn{background:transparent;border:0;border-radius:50%;width:36px;height:36px;font-size:22px;line-height:1;color:var(--g9);cursor:pointer}
+.opt-btn:hover{background:var(--soft)}
+.opt-menu{position:absolute;right:0;top:38px;z-index:20;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px;display:flex;flex-direction:column}
+.opt-menu button{background:transparent;border:0;text-align:left;padding:10px 12px;font:inherit;border-radius:8px;cursor:pointer;color:var(--g9)}
+.opt-menu button:hover{background:var(--soft)}
+.opt-menu button.danger{color:#b91c1c}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}

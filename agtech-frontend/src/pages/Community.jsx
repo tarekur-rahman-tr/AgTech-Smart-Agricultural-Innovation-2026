@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPosts, createPost, addComment } from '../services/api.js';
+import { getPosts, createPost, addComment, deletePost, deleteComment, editPost, editComment } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Loader from '../components/Loader.jsx';
+import OptionsMenu from '../components/OptionsMenu.jsx';
+import { askAndReport } from '../components/reportHelper.js';
+import { useLang } from '../i18n/LanguageContext.jsx';
 
-function Post({ post, canComment, onChange }) {
+function Post({ post, canComment, onChange, me }) {
+  const { t } = useLang();
   const [text, setText] = useState('');
   const [show, setShow] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ title: post.title, body: post.body });
+  const [editCommentId, setEditCommentId] = useState(null);
+  const [commentDraft, setCommentDraft] = useState('');
 
   const send = async (e) => {
     e.preventDefault();
@@ -16,24 +24,101 @@ function Post({ post, canComment, onChange }) {
     onChange();
   };
 
+  const removePost = async () => {
+    if (!window.confirm(t('own_confirm_post'))) return;
+    try { await deletePost(post.id); onChange(); } catch { window.alert(t('own_error')); }
+  };
+
+  const savePost = async () => {
+    if (!draft.title.trim() || !draft.body.trim()) return;
+    try {
+      await editPost(post.id, draft.title.trim(), draft.body.trim());
+      setEditing(false);
+      onChange();
+    } catch { window.alert(t('opt_error')); }
+  };
+
+  const saveComment = async (id) => {
+    if (!commentDraft.trim()) return;
+    try {
+      await editComment(post.id, id, commentDraft.trim());
+      setEditCommentId(null);
+      onChange();
+    } catch { window.alert(t('opt_error')); }
+  };
+
+  const removeComment = async (id) => {
+    if (!window.confirm(t('own_confirm_comment'))) return;
+    try { await deleteComment(post.id, id); onChange(); } catch { window.alert(t('own_error')); }
+  };
+
   return (
     <article className="card">
-      <h3>{post.title}</h3>
-      <p className="muted">{post.body}</p>
-      <p className="muted" style={{ fontSize: 14 }}>{post.author}{post.district && ` · ${post.district}`} · {post.comments.length} comments</p>
-      <button className="btn outline small" style={{ alignSelf: 'flex-start' }} onClick={() => setShow(!show)}>
-        {show ? 'Hide comments' : 'View comments'}
-      </button>
+      {editing ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <input className="input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+          <textarea className="input" rows="3" value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          <div className="row">
+            <button type="button" className="btn small" onClick={savePost}>{t('opt_save')}</button>
+            <button type="button" className="btn outline small" onClick={() => { setEditing(false); setDraft({ title: post.title, body: post.body }); }}>{t('opt_cancel')}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="card-top">
+            <h3>{post.title}</h3>
+            {me && post.user_id === me && (
+              <OptionsMenu
+                onEdit={() => { setDraft({ title: post.title, body: post.body }); setEditing(true); }}
+                onDelete={removePost}
+              />
+            )}
+            {me && post.user_id !== me && (
+              <OptionsMenu onReport={() => askAndReport(t, 'post', post.id)} />
+            )}
+          </div>
+          <p className="muted">{post.body}</p>
+        </>
+      )}
+      <p className="muted" style={{ fontSize: 14 }}>{post.author}{post.district && ` · ${post.district}`} · {post.comments.length} {t('com_comments')}</p>
+      <div className="row">
+        <button className="btn outline small" style={{ alignSelf: 'flex-start' }} onClick={() => setShow(!show)}>
+          {show ? t('com_hide') : t('com_view')}
+        </button>
+      </div>
       {show && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {post.comments.length === 0 && <p className="muted">No comments yet.</p>}
-          {post.comments.map((c) => <p key={c.id}><strong>{c.author}:</strong> {c.text}</p>)}
+          {post.comments.length === 0 && <p className="muted">{t('com_none')}</p>}
+          {post.comments.map((c) => (
+            <div key={c.id} className="card-top">
+              {editCommentId === c.id ? (
+                <div className="row" style={{ flex: 1 }}>
+                  <input className="input" style={{ flex: 1 }} value={commentDraft} onChange={(e) => setCommentDraft(e.target.value)} />
+                  <button type="button" className="btn small" onClick={() => saveComment(c.id)}>{t('opt_save')}</button>
+                  <button type="button" className="btn outline small" onClick={() => setEditCommentId(null)}>{t('opt_cancel')}</button>
+                </div>
+              ) : (
+                <>
+                  <p><strong>{c.author}:</strong> {c.text}</p>
+                  {me && c.user_id === me && (
+                    <OptionsMenu
+                      onEdit={() => { setCommentDraft(c.text); setEditCommentId(c.id); }}
+                      onDelete={() => removeComment(c.id)}
+                    />
+                  )}
+                  {me && c.user_id !== me && (
+                    <OptionsMenu onReport={() => askAndReport(t, 'comment', c.id)} />
+                  )}
+                </>
+              )}
+            </div>
+          ))}
           {canComment ? (
             <form className="row" onSubmit={send}>
-              <input className="input" aria-label="Write a comment" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a comment" />
-              <button className="btn small">Comment</button>
+              <input className="input" aria-label={t('com_write')} style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('com_write')} />
+              <button className="btn small">{t('com_send')}</button>
             </form>
-          ) : <p className="muted"><Link to="/login" style={{ color: 'var(--g9)', fontWeight: 600 }}>Login</Link> to comment.</p>}
+          ) : <p className="muted"><Link to="/login" style={{ color: 'var(--g9)', fontWeight: 600 }}>{t('nav_login')}</Link></p>}
         </div>
       )}
     </article>
@@ -42,17 +127,18 @@ function Post({ post, canComment, onChange }) {
 
 export default function Community() {
   const { user } = useAuth();
+  const { t } = useLang();
   const [posts, setPosts] = useState([]);
   const [form, setForm] = useState({ title: '', body: '' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = () => getPosts().then(setPosts).catch(() => setError('Could not load posts. Try again.')).finally(() => setLoading(false));
+  const load = () => getPosts().then(setPosts).catch(() => setError(t('com_err_load'))).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.body.trim()) return setError('Add a title and a message before posting.');
+    if (!form.title.trim() || !form.body.trim()) return setError(t('com_err_empty'));
     setError('');
     await createPost(form);
     setForm({ title: '', body: '' });
@@ -61,19 +147,19 @@ export default function Community() {
 
   return (
     <div className="container">
-      <h1 className="title">Community</h1>
+      <h1 className="title">{t('com_title')}</h1>
       {user ? (
         <form className="card" onSubmit={submit}>
-          <label>Title<input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
-          <label>Share a tip or ask a question
+          <label>{t('com_post_title')}<input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
+          <label>{t('com_share')}
             <textarea className="input" rows="3" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
           </label>
-          <button className="btn" style={{ alignSelf: 'flex-start' }}>Post</button>
+          <button className="btn" style={{ alignSelf: 'flex-start' }}>{t('com_post')}</button>
         </form>
-      ) : <div className="ok"><Link to="/login">Login</Link> to share a post.</div>}
+      ) : <div className="ok"><Link to="/login">{t('nav_login')}</Link> {t('com_login_to_share')}</div>}
       {error && <div className="alert" role="alert">{error}</div>}
       {loading && <Loader />}
-      {posts.map((p) => <Post key={p.id} post={p} canComment={!!user} onChange={load} />)}
+      {posts.map((p) => <Post key={p.id} post={p} canComment={!!user} onChange={load} me={user?.id} />)}
     </div>
   );
 }

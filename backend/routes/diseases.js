@@ -8,7 +8,7 @@ const router = Router();
 router.get(
   '/',
   requireAuth,
-  requireRole('agronomist'),
+  requireRole('farmer', 'agronomist', 'business'),
   async (req, res, next) => {
     try {
       const q = `%${String(req.query.q || '').trim()}%`;

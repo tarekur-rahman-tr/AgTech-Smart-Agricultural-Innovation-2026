@@ -1,9 +1,12 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getProducts, createProduct, districts } from '../services/api.js';
+import { getProducts, createProduct, deleteProduct, editProduct, editProductImage, districts } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Loader from '../components/Loader.jsx';
+import OptionsMenu from '../components/OptionsMenu.jsx';
+import { askAndReport } from '../components/reportHelper.js';
+import { useLang } from '../i18n/LanguageContext.jsx';
 
 const EMPTY = {
   type: 'crop',
@@ -15,6 +18,7 @@ const EMPTY = {
 
 export default function Marketplace() {
   const { user } = useAuth();
+  const { t } = useLang();
 
   const [products, setProducts] = useState([]);
   const [tab, setTab] = useState('crop');
@@ -33,7 +37,7 @@ export default function Marketplace() {
   const load = () => {
     getProducts()
       .then(setProducts)
-      .catch(() => setError('Could not load products. Try again.'))
+      .catch(() => setError(t('mk_err_load')))
       .finally(() => setLoading(false));
   };
 
@@ -60,6 +64,44 @@ export default function Marketplace() {
     (!maxPrice || Number(p.price) <= Number(maxPrice))
   );
 
+  const [editId, setEditId] = useState(null);
+  const [draft, setDraft] = useState({});
+  const [newPhoto, setNewPhoto] = useState(null);
+
+  const startEdit = (p) => {
+    setDraft({ type: p.type, title: p.title, quantity: p.quantity || '', district: p.district, price: p.price });
+    setNewPhoto(null);
+    setEditId(p.id);
+  };
+
+  const saveEdit = async () => {
+    setError('');
+    if (!draft.title?.trim() || !(Number(draft.price) > 0)) return setError(t('mk_err_fields'));
+    try {
+      await editProduct(editId, { ...draft, price: Number(draft.price) });
+      if (newPhoto) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(newPhoto.type)) return setError(t('mk_err_type'));
+        if (newPhoto.size > 5 * 1024 * 1024) return setError(t('mk_err_size'));
+        await editProductImage(editId, newPhoto);
+      }
+      setEditId(null);
+      setNewPhoto(null);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || t('opt_error'));
+    }
+  };
+
+  const removeProduct = async (id) => {
+    if (!window.confirm(t('own_confirm_product'))) return;
+    try {
+      await deleteProduct(id);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || t('own_error'));
+    }
+  };
+
   const handleImageChange = (e) => {
     const file = e.target.files?.[0];
 
@@ -68,14 +110,14 @@ export default function Marketplace() {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
     if (!allowedTypes.includes(file.type)) {
-      setError('Only JPG, PNG or WebP images are allowed.');
+      setError(t('mk_err_type'));
       setImage(null);
       e.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      setError('Image size must be 5 MB or less.');
+      setError(t('mk_err_size'));
       setImage(null);
       e.target.value = '';
       return;
@@ -89,12 +131,12 @@ export default function Marketplace() {
     e.preventDefault();
 
     if (!form.title.trim() || !form.price || Number(form.price) <= 0) {
-      setError('Enter a title and a price greater than 0.');
+      setError(t('mk_err_fields'));
       return;
     }
 
     if (!image) {
-      setError('Please select a product image.');
+      setError(t('mk_err_image'));
       return;
     }
 
@@ -116,7 +158,7 @@ export default function Marketplace() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        'Could not publish product. Please try again.'
+        t('mk_err_publish')
       );
     } finally {
       setSubmitting(false);
@@ -126,7 +168,7 @@ export default function Marketplace() {
   return (
     <div className="container">
       <div className="between">
-        <h1 className="title">Marketplace</h1>
+        <h1 className="title">{t('mk_title')}</h1>
 
         {canSell ? (
           <button
@@ -136,7 +178,7 @@ export default function Marketplace() {
               setError('');
             }}
           >
-            {selling ? 'Close' : 'Sell Now'}
+            {selling ? t('mk_close') : t('mk_sell_now')}
           </button>
         ) : !user ? (
           <Link
@@ -144,18 +186,18 @@ export default function Marketplace() {
             to="/login"
             state={{ from: '/marketplace' }}
           >
-            Login to sell
+            {t('mk_login_sell')}
           </Link>
         ) : null}
       </div>
 
       {selling && canSell && (
         <form className="card" onSubmit={submit} style={{ gap: 14 }}>
-          <h2>Sell a product</h2>
+          <h2>{t('mk_sell_title')}</h2>
 
           <div className="row">
             <label>
-              Type
+              {t('mk_type')}
               <select
                 className="input"
                 value={form.type}
@@ -163,13 +205,13 @@ export default function Marketplace() {
                   setForm({ ...form, type: e.target.value })
                 }
               >
-                <option value="crop">Crop</option>
-                <option value="equipment">Equipment</option>
+                <option value="crop">{t('mk_crop')}</option>
+                <option value="equipment">{t('mk_equipment')}</option>
               </select>
             </label>
 
             <label>
-              Title
+              {t('mk_name')}
               <input
                 className="input"
                 value={form.title}
@@ -181,7 +223,7 @@ export default function Marketplace() {
             </label>
 
             <label>
-              Quantity or condition
+              {t('mk_quantity')}
               <input
                 className="input"
                 value={form.quantity}
@@ -192,7 +234,7 @@ export default function Marketplace() {
             </label>
 
             <label>
-              District
+              {t('mk_district')}
               <select
                 className="input"
                 value={form.district}
@@ -207,7 +249,7 @@ export default function Marketplace() {
             </label>
 
             <label>
-              Price (৳)
+              {t('mk_price')}
               <input
                 className="input"
                 type="number"
@@ -221,7 +263,7 @@ export default function Marketplace() {
             </label>
 
             <label>
-              Product Image
+              {t('mk_image')}
               <input
                 className="input"
                 type="file"
@@ -230,17 +272,17 @@ export default function Marketplace() {
                 required
               />
               <small className="muted">
-                JPG, PNG or WebP · Maximum 5 MB
+                {t('mk_image_hint')}
               </small>
             </label>
           </div>
 
           {preview && (
             <div>
-              <p>Image Preview</p>
+              <p>{t('mk_preview')}</p>
               <img
                 src={preview}
-                alt="Product preview"
+                alt={t('mk_preview')}
                 style={{
                   width: '220px',
                   height: '160px',
@@ -257,7 +299,7 @@ export default function Marketplace() {
             disabled={submitting}
             style={{ alignSelf: 'flex-start' }}
           >
-            {submitting ? 'Uploading...' : 'Publish listing'}
+            {submitting ? t('mk_uploading') : t('mk_publish')}
           </button>
         </form>
       )}
@@ -270,7 +312,7 @@ export default function Marketplace() {
             className={'btn small' + (tab === 'crop' ? '' : ' outline')}
             onClick={() => setTab('crop')}
           >
-            Crops
+            {t('mk_tab_crops')}
           </button>
 
           <button
@@ -279,25 +321,25 @@ export default function Marketplace() {
             className={'btn small' + (tab === 'equipment' ? '' : ' outline')}
             onClick={() => setTab('equipment')}
           >
-            Equipment
+            {t('mk_tab_equipment')}
           </button>
         </div>
 
         <input
           className="input"
-          aria-label="Filter by district"
+          aria-label={t('mk_filter_district')}
           style={{ width: 210 }}
-          placeholder="District"
+          placeholder={t('mk_district')}
           value={district}
           onChange={(e) => setDistrict(e.target.value)}
         />
 
         <input
           className="input"
-          aria-label="Maximum price"
+          aria-label={t('mk_max_price_label')}
           type="number"
           style={{ width: 210 }}
-          placeholder="Max price (৳)"
+          placeholder={t('mk_max_price')}
           value={maxPrice}
           onChange={(e) => setMaxPrice(e.target.value)}
         />
@@ -313,7 +355,7 @@ export default function Marketplace() {
 
       {!loading && shown.length === 0 && (
         <p className="muted">
-          No products match. Change the filters or list your own.
+          {t('mk_none')}
         </p>
       )}
 
@@ -333,20 +375,57 @@ export default function Marketplace() {
                 }}
               />
             ) : (
-              <div className="ph">Photo</div>
+              <div className="ph">{t('mk_photo')}</div>
             )}
 
-            <h3>{p.title}</h3>
-            <p className="muted">
-              {p.quantity} · {p.district}
-            </p>
-            <p className="price">
-              ৳ {Number(p.price).toLocaleString()}
-            </p>
+            {editId === p.id ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <select className="input" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })}>
+                  <option value="crop">{t('mk_crop')}</option>
+                  <option value="equipment">{t('mk_equipment')}</option>
+                </select>
+                <input className="input" aria-label={t('mk_name')} placeholder={t('mk_name')} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+                <input className="input" aria-label={t('mk_quantity')} placeholder={t('mk_quantity')} value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} />
+                <select className="input" value={draft.district} onChange={(e) => setDraft({ ...draft, district: e.target.value })}>
+                  {districts.map((d) => <option key={d}>{d}</option>)}
+                </select>
+                <input className="input" type="number" min="1" aria-label={t('mk_price')} placeholder={t('mk_price')} value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
+                <label className="muted" style={{ fontSize: 14 }}>
+                  {t('mk_new_photo')}
+                  <input className="input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setNewPhoto(e.target.files?.[0] || null)} />
+                </label>
+                <div className="row">
+                  <button type="button" className="btn small" onClick={saveEdit}>{t('opt_save')}</button>
+                  <button type="button" className="btn outline small" onClick={() => setEditId(null)}>{t('opt_cancel')}</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="card-top">
+                  <h3>{p.title}</h3>
+                  {user && p.user_id === user.id && (
+                    <OptionsMenu onEdit={() => startEdit(p)} onDelete={() => removeProduct(p.id)} />
+                  )}
+                  {user && p.user_id !== user.id && (
+                    <OptionsMenu onReport={() => askAndReport(t, 'product', p.id)} />
+                  )}
+                </div>
+                <p className="muted">
+                  {p.quantity} · {p.district}
+                </p>
+                <p className="price">
+                  ৳ {Number(p.price).toLocaleString()}
+                </p>
 
-            <button className="btn outline small">
-              Contact seller
-            </button>
+                {p.seller_phone ? (
+                  <a className="btn outline small" href={`tel:${p.seller_phone}`}>
+                    {t('mk_call')}: {p.seller_phone}
+                  </a>
+                ) : (
+                  <span className="muted">{t('mk_no_phone')}</span>
+                )}
+              </>
+            )}
           </div>
         ))}
       </div>

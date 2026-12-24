@@ -58,8 +58,8 @@ router.get('/', requireAuth, async (req, res, next) => {
     }
 
     const sql = `SELECT
-      p.id,p.type,p.title,p.quantity,p.district,p.price,
-      p.image_url,p.image_public_id,u.name AS seller
+      p.id,p.user_id,p.type,p.title,p.quantity,p.district,p.price,
+      p.image_url,p.image_public_id,u.name AS seller,u.phone AS seller_phone
       FROM products p
       JOIN users u ON u.id=p.user_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
@@ -124,6 +124,7 @@ router.post(
 
       res.status(201).json({
         id: result.insertId,
+        user_id: req.user.id,
         type,
         title: title.trim(),
         quantity: String(quantity),
@@ -147,5 +148,98 @@ router.post(
     }
   }
 );
+
+// Only the seller can edit their own product (text details; the photo stays the same)
+router.put('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { type, title, quantity = '', district, price } = req.body;
+
+    if (
+      !['crop', 'equipment'].includes(type) ||
+      !title?.trim() ||
+      !district?.trim() ||
+      !Number.isFinite(Number(price)) ||
+      Number(price) <= 0
+    ) {
+      return res.status(400).json({
+        message: 'Valid type, title, district and positive price are required.'
+      });
+    }
+
+    const [rows] = await pool.execute('SELECT user_id FROM products WHERE id = ?', [req.params.id]);
+    if (!rows.length) return res.status(404).json({ message: 'Product not found.' });
+    if (rows[0].user_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can edit only your own products.' });
+    }
+
+    await pool.execute(
+      'UPDATE products SET type = ?, title = ?, quantity = ?, district = ?, price = ? WHERE id = ?',
+      [type, title.trim(), String(quantity).trim(), district.trim(), Number(price), req.params.id]
+    );
+    res.json({
+      id: Number(req.params.id),
+      type,
+      title: title.trim(),
+      quantity: String(quantity).trim(),
+      district: district.trim(),
+      price: Number(price)
+    });
+  } catch (error) { next(error); }
+});
+
+// Only the seller can change their product's photo
+router.put('/:id/image', requireAuth, upload.single('image'), async (req, res, next) => {
+  let uploaded;
+  try {
+    if (!req.file) return res.status(400).json({ message: 'Please upload a product image.' });
+
+    const [rows] = await pool.execute(
+      'SELECT user_id, image_public_id FROM products WHERE id = ?',
+      [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ message: 'Product not found.' });
+    if (rows[0].user_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can change only your own product photos.' });
+    }
+
+    uploaded = await uploadToCloudinary(req.file.buffer);
+    await pool.execute(
+      'UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?',
+      [uploaded.secure_url, uploaded.public_id, req.params.id]
+    );
+
+    // Remove the old photo only after the new one is saved
+    if (rows[0].image_public_id) {
+      try { await cloudinary.uploader.destroy(rows[0].image_public_id); }
+      catch (e) { console.error('Cloudinary cleanup failed:', e.message); }
+    }
+    res.json({ id: Number(req.params.id), image_url: uploaded.secure_url });
+  } catch (error) {
+    if (uploaded?.public_id) {
+      try { await cloudinary.uploader.destroy(uploaded.public_id); } catch { /* ignore */ }
+    }
+    next(error);
+  }
+});
+
+// Only the seller can delete their own product
+router.delete('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const [rows] = await pool.execute(
+      'SELECT user_id, image_public_id FROM products WHERE id = ?',
+      [req.params.id]
+    );
+    if (!rows.length) return res.status(404).json({ message: 'Product not found.' });
+    if (rows[0].user_id !== req.user.id) {
+      return res.status(403).json({ message: 'You can delete only your own products.' });
+    }
+    await pool.execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+    if (rows[0].image_public_id) {
+      try { await cloudinary.uploader.destroy(rows[0].image_public_id); }
+      catch (e) { console.error('Cloudinary cleanup failed:', e.message); }
+    }
+    res.json({ message: 'Product deleted.' });
+  } catch (error) { next(error); }
+});
 
 export default router;

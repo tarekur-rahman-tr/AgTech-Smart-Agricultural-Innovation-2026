@@ -1,10 +1,9 @@
 import mysql from 'mysql2/promise';
+import { dbOptions } from './dbOptions.js';
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || '127.0.0.1',
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
+// Tests can put a fake pool on globalThis.__TEST_POOL__ instead of a real database
+const pool = globalThis.__TEST_POOL__ || mysql.createPool({
+  ...dbOptions(),
   database: process.env.DB_NAME || 'agtech',
   waitForConnections: true,
   connectionLimit: 10,

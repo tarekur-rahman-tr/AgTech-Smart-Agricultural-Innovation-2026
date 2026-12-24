@@ -2,20 +2,22 @@
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLang } from '../i18n/LanguageContext.jsx';
 
 const links = [
-  ['/', 'Home'],
-  ['/community', 'Community'],
-  ['/diseases', 'Diseases'],
-  ['/ask-expert', 'Ask Expert'],
-  ['/ai-detection', 'AI Detection'],
-  ['/marketplace', 'Marketplace'],
-  ['/weather', 'Weather'],
+  ['/', 'nav_home'],
+  ['/community', 'nav_community'],
+  ['/diseases', 'nav_diseases'],
+  ['/ask-expert', 'nav_ask'],
+  ['/ai-detection', 'nav_detect'],
+  ['/marketplace', 'nav_market'],
+  ['/weather', 'nav_weather'],
 ];
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { t, toggle } = useLang();
   const navigate = useNavigate();
 
   const close = () => setOpen(false);
@@ -37,7 +39,7 @@ export default function Navbar() {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        Menu
+        {t('nav_menu')}
       </button>
 
       <nav
@@ -53,19 +55,25 @@ export default function Navbar() {
                 end={to === '/'}
                 onClick={close}
               >
-                {label}
+                {t(label)}
               </NavLink>
             ))}
 
+            {user.role === 'admin' && (
+              <NavLink to="/admin" onClick={close}>
+                {t('nav_admin')}
+              </NavLink>
+            )}
+
             <NavLink to="/profile" onClick={close}>
-              Profile
+              {t('nav_profile')}
             </NavLink>
 
             <button
               className="btn small outline"
               onClick={handleLogout}
             >
-              Logout
+              {t('nav_logout')}
             </button>
           </>
         ) : (
@@ -75,7 +83,7 @@ export default function Navbar() {
               className="btn small"
               onClick={close}
             >
-              Login
+              {t('nav_login')}
             </Link>
 
             <Link
@@ -83,10 +91,13 @@ export default function Navbar() {
               className="btn small outline"
               onClick={close}
             >
-              Register
+              {t('nav_register')}
             </Link>
           </>
         )}
+        <button className="btn small outline" onClick={toggle} aria-label="Change language">
+          {t('lang_switch')}
+        </button>
       </nav>
     </header>
   );
