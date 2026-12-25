@@ -33,7 +33,11 @@ const newColumns = [
   ['questions', 'image_url', 'VARCHAR(500) NULL'],
   ['questions', 'image_public_id', 'VARCHAR(255) NULL'],
   ['diseases', 'image_url', 'VARCHAR(500) NULL'],
-  ['diseases', 'image_public_id', 'VARCHAR(255) NULL']
+  ['diseases', 'image_public_id', 'VARCHAR(255) NULL'],
+  ['products', 'division', "VARCHAR(80) NOT NULL DEFAULT ''"],
+  ['products', 'upazila', "VARCHAR(80) NOT NULL DEFAULT ''"],
+  ['products', 'union_name', "VARCHAR(80) NOT NULL DEFAULT ''"],
+  ['products', 'village', "VARCHAR(80) NOT NULL DEFAULT ''"]
 ];
 
 export async function addMissingColumns(db, databaseName) {

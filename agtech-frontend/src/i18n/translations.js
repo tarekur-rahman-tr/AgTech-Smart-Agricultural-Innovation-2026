@@ -374,6 +374,15 @@ const translations = {
   cam_error: { en: 'Could not start the camera. Another app may be using it.', bn: 'ক্যামেরা চালু করা যায়নি। অন্য কোনো অ্যাপ হয়তো ব্যবহার করছে।' },
   com_err_photo: { en: 'Could not post. Try again.', bn: 'পোস্ট করা যায়নি। আবার চেষ্টা করুন।' },
   ask_err_send: { en: 'Could not send the question. Try again.', bn: 'প্রশ্ন পাঠানো যায়নি। আবার চেষ্টা করুন।' },
+
+  // ---- Place pickers ----
+  loc_all_division: { en: 'All divisions', bn: 'সব বিভাগ' },
+  loc_all_district: { en: 'All districts', bn: 'সব জেলা' },
+  loc_all_upazila: { en: 'All upazilas', bn: 'সব উপজেলা' },
+  mk_where: { en: 'Where is the product?', bn: 'পণ্যটি কোথায় আছে?' },
+  mk_village: { en: 'Village / area (optional)', bn: 'গ্রাম / এলাকা (ঐচ্ছিক)' },
+  mk_err_place: { en: 'Choose the division and district where the product is.', bn: 'পণ্যটি যে বিভাগ ও জেলায় আছে তা বেছে নিন।' },
+  mk_filter_place: { en: 'Show products from', bn: 'যেখানকার পণ্য দেখবেন' },
 };
 
 export default translations;

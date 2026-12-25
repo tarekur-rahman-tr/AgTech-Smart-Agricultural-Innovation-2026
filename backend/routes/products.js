@@ -4,6 +4,7 @@ import multer from 'multer';
 import cloudinary from '../config/cloudinary.js';
 import pool from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { readPlace } from '../utils/place.js';
 
 const router = Router();
 
@@ -47,9 +48,11 @@ router.get('/', requireAuth, async (req, res, next) => {
       values.push(req.query.type);
     }
 
-    if (req.query.district) {
-      where.push('p.district=?');
-      values.push(req.query.district);
+    for (const part of ['division', 'district', 'upazila']) {
+      if (req.query[part]) {
+        where.push(`p.${part}=?`);
+        values.push(String(req.query[part]));
+      }
     }
 
     if (req.query.maxPrice) {
@@ -58,7 +61,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     }
 
     const sql = `SELECT
-      p.id,p.user_id,p.type,p.title,p.quantity,p.district,p.price,
+      p.id,p.user_id,p.type,p.title,p.quantity,p.division,p.district,p.upazila,p.union_name,p.village,p.price,
       p.image_url,p.image_public_id,u.name AS seller,u.phone AS seller_phone
       FROM products p
       JOIN users u ON u.id=p.user_id
@@ -82,12 +85,17 @@ router.post(
     let uploadedImage;
 
     try {
-      const { type, title, quantity = '', district, price } = req.body;
+      const { type, title, quantity = '', price } = req.body;
+      const { place, error: placeError } = readPlace(req.body);
+
+      if (placeError) {
+        return res.status(400).json({ message: placeError });
+      }
 
       if (
         !['crop', 'equipment'].includes(type) ||
         !title?.trim() ||
-        !district?.trim() ||
+        !place.district ||
         !Number.isFinite(Number(price)) ||
         Number(price) <= 0
       ) {
@@ -108,14 +116,18 @@ router.post(
       // Save product details and Cloudinary image information in MySQL
       const [result] = await pool.execute(
         `INSERT INTO products
-        (user_id,type,title,quantity,district,price,image_url,image_public_id)
-        VALUES (?,?,?,?,?,?,?,?)`,
+        (user_id,type,title,quantity,division,district,upazila,union_name,village,price,image_url,image_public_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           req.user.id,
           type,
           title.trim(),
           String(quantity),
-          district.trim(),
+          place.division,
+          place.district,
+          place.upazila,
+          place.union_name,
+          place.village,
           Number(price),
           uploadedImage.secure_url,
           uploadedImage.public_id
@@ -128,7 +140,7 @@ router.post(
         type,
         title: title.trim(),
         quantity: String(quantity),
-        district: district.trim(),
+        ...place,
         price: Number(price),
         image_url: uploadedImage.secure_url,
         image_public_id: uploadedImage.public_id,
@@ -152,12 +164,17 @@ router.post(
 // Only the seller can edit their own product (text details; the photo stays the same)
 router.put('/:id', requireAuth, async (req, res, next) => {
   try {
-    const { type, title, quantity = '', district, price } = req.body;
+    const { type, title, quantity = '', price } = req.body;
+    const { place, error: placeError } = readPlace(req.body);
+
+    if (placeError) {
+      return res.status(400).json({ message: placeError });
+    }
 
     if (
       !['crop', 'equipment'].includes(type) ||
       !title?.trim() ||
-      !district?.trim() ||
+      !place.district ||
       !Number.isFinite(Number(price)) ||
       Number(price) <= 0
     ) {
@@ -173,15 +190,17 @@ router.put('/:id', requireAuth, async (req, res, next) => {
     }
 
     await pool.execute(
-      'UPDATE products SET type = ?, title = ?, quantity = ?, district = ?, price = ? WHERE id = ?',
-      [type, title.trim(), String(quantity).trim(), district.trim(), Number(price), req.params.id]
+      `UPDATE products SET type = ?, title = ?, quantity = ?, division = ?, district = ?,
+        upazila = ?, union_name = ?, village = ?, price = ? WHERE id = ?`,
+      [type, title.trim(), String(quantity).trim(), place.division, place.district,
+        place.upazila, place.union_name, place.village, Number(price), req.params.id]
     );
     res.json({
       id: Number(req.params.id),
       type,
       title: title.trim(),
       quantity: String(quantity).trim(),
-      district: district.trim(),
+      ...place,
       price: Number(price)
     });
   } catch (error) { next(error); }

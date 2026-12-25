@@ -184,7 +184,8 @@ test('only missing columns are added to an existing database', async () => {
     }
   };
   await addMissingColumns(db, 'agtech');
-  assert.equal(alters.length, 4);                       // questions x2, diseases x2
+  assert.equal(alters.length, 8);                       // questions x2, diseases x2, products x4
   assert.ok(alters.every((s) => s.startsWith('ALTER TABLE')));
   assert.ok(!alters.some((s) => s.includes('`posts`')));
+  assert.equal(alters.filter((s) => s.includes('`products`')).length, 4);
 });

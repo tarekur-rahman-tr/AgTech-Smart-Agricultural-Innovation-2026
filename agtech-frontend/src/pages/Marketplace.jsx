@@ -1,20 +1,46 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getProducts, createProduct, deleteProduct, editProduct, editProductImage, districts } from '../services/api.js';
+import { getProducts, createProduct, deleteProduct, editProduct, editProductImage } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import Loader from '../components/Loader.jsx';
 import OptionsMenu from '../components/OptionsMenu.jsx';
 import { askAndReport } from '../components/reportHelper.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
+import LocationSelect, { districtsOf, upazilasOf, unionsOf } from '../components/LocationSelect.jsx';
 
 const EMPTY = {
   type: 'crop',
   title: '',
   quantity: '',
-  district: districts[0],
+  division: '',
+  district: '',
+  upazila: '',
+  union_name: '',
+  village: '',
   price: ''
 };
+
+// The sell form starts with the seller's own address, when it matches the list
+function startForm(user) {
+  const form = { ...EMPTY };
+  if (districtsOf(user?.division).some((d) => d.name === user?.district)) {
+    form.division = user.division;
+    form.district = user.district;
+    if (upazilasOf(user.division, user.district).some((u) => u.name === user.upazila)) {
+      form.upazila = user.upazila;
+      if (unionsOf(user.division, user.district, user.upazila).some((u) => u.name === user.union_name)) {
+        form.union_name = user.union_name;
+      }
+    }
+    form.village = user.village || '';
+  }
+  return form;
+}
+
+// "Village, Union, Upazila, District, Division" - only the parts that are filled in
+const placeLine = (p) =>
+  [p.village, p.union_name, p.upazila, p.district, p.division].filter(Boolean).join(', ');
 
 export default function Marketplace() {
   const { user } = useAuth();
@@ -22,10 +48,10 @@ export default function Marketplace() {
 
   const [products, setProducts] = useState([]);
   const [tab, setTab] = useState('crop');
-  const [district, setDistrict] = useState('');
+  const [where, setWhere] = useState({ division: '', district: '', upazila: '' });
   const [maxPrice, setMaxPrice] = useState('');
   const [selling, setSelling] = useState(false);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => startForm(user));
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
@@ -35,15 +61,18 @@ export default function Marketplace() {
   const canSell = ['farmer', 'business', 'admin'].includes(user?.role);
 
   const load = () => {
-    getProducts()
+    // Only the parts of the place the visitor has chosen are sent
+    const params = Object.fromEntries(Object.entries(where).filter(([, value]) => value));
+    getProducts(params)
       .then(setProducts)
       .catch(() => setError(t('mk_err_load')))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
+    setLoading(true);
     load();
-  }, []);
+  }, [where.division, where.district, where.upazila]);
 
   // Create and clean up image preview
   useEffect(() => {
@@ -60,7 +89,6 @@ export default function Marketplace() {
 
   const shown = products.filter((p) =>
     p.type === tab &&
-    (!district || p.district.toLowerCase().includes(district.toLowerCase())) &&
     (!maxPrice || Number(p.price) <= Number(maxPrice))
   );
 
@@ -69,7 +97,17 @@ export default function Marketplace() {
   const [newPhoto, setNewPhoto] = useState(null);
 
   const startEdit = (p) => {
-    setDraft({ type: p.type, title: p.title, quantity: p.quantity || '', district: p.district, price: p.price });
+    setDraft({
+      type: p.type,
+      title: p.title,
+      quantity: p.quantity || '',
+      division: p.division || '',
+      district: p.district || '',
+      upazila: p.upazila || '',
+      union_name: p.union_name || '',
+      village: p.village || '',
+      price: p.price
+    });
     setNewPhoto(null);
     setEditId(p.id);
   };
@@ -77,6 +115,7 @@ export default function Marketplace() {
   const saveEdit = async () => {
     setError('');
     if (!draft.title?.trim() || !(Number(draft.price) > 0)) return setError(t('mk_err_fields'));
+    if (!draft.division || !draft.district) return setError(t('mk_err_place'));
     try {
       await editProduct(editId, { ...draft, price: Number(draft.price) });
       if (newPhoto) {
@@ -135,6 +174,11 @@ export default function Marketplace() {
       return;
     }
 
+    if (!form.division || !form.district) {
+      setError(t('mk_err_place'));
+      return;
+    }
+
     if (!image) {
       setError(t('mk_err_image'));
       return;
@@ -149,7 +193,7 @@ export default function Marketplace() {
         image
       });
 
-      setForm(EMPTY);
+      setForm(startForm(user));
       setImage(null);
       setSelling(false);
       setTab(form.type);
@@ -233,19 +277,17 @@ export default function Marketplace() {
               />
             </label>
 
+            <p className="muted" style={{ margin: 0 }}>{t('mk_where')}</p>
+            <LocationSelect value={form} onChange={setForm} depth="union" />
+
             <label>
-              {t('mk_district')}
-              <select
+              {t('mk_village')}
+              <input
                 className="input"
-                value={form.district}
-                onChange={(e) =>
-                  setForm({ ...form, district: e.target.value })
-                }
-              >
-                {districts.map((d) => (
-                  <option key={d}>{d}</option>
-                ))}
-              </select>
+                value={form.village}
+                maxLength={80}
+                onChange={(e) => setForm({ ...form, village: e.target.value })}
+              />
             </label>
 
             <label>
@@ -325,14 +367,9 @@ export default function Marketplace() {
           </button>
         </div>
 
-        <input
-          className="input"
-          aria-label={t('mk_filter_district')}
-          style={{ width: 210 }}
-          placeholder={t('mk_district')}
-          value={district}
-          onChange={(e) => setDistrict(e.target.value)}
-        />
+        <div style={{ flex: '1 1 100%' }} aria-label={t('mk_filter_place')}>
+          <LocationSelect value={where} onChange={setWhere} depth="upazila" filter />
+        </div>
 
         <input
           className="input"
@@ -386,9 +423,8 @@ export default function Marketplace() {
                 </select>
                 <input className="input" aria-label={t('mk_name')} placeholder={t('mk_name')} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
                 <input className="input" aria-label={t('mk_quantity')} placeholder={t('mk_quantity')} value={draft.quantity} onChange={(e) => setDraft({ ...draft, quantity: e.target.value })} />
-                <select className="input" value={draft.district} onChange={(e) => setDraft({ ...draft, district: e.target.value })}>
-                  {districts.map((d) => <option key={d}>{d}</option>)}
-                </select>
+                <LocationSelect value={draft} onChange={setDraft} depth="union" />
+                <input className="input" aria-label={t('mk_village')} placeholder={t('mk_village')} maxLength={80} value={draft.village} onChange={(e) => setDraft({ ...draft, village: e.target.value })} />
                 <input className="input" type="number" min="1" aria-label={t('mk_price')} placeholder={t('mk_price')} value={draft.price} onChange={(e) => setDraft({ ...draft, price: e.target.value })} />
                 <label className="muted" style={{ fontSize: 14 }}>
                   {t('mk_new_photo')}
@@ -411,7 +447,7 @@ export default function Marketplace() {
                   )}
                 </div>
                 <p className="muted">
-                  {p.quantity} · {p.district}
+                  {p.quantity}{p.quantity && placeLine(p) ? ' · ' : ''}{placeLine(p)}
                 </p>
                 <p className="price">
                   ৳ {Number(p.price).toLocaleString()}

@@ -132,7 +132,11 @@ export const createProduct = (d) => run(() => {
   form.append('type', d.type);
   form.append('title', d.title);
   form.append('quantity', d.quantity || '');
+  form.append('division', d.division || '');
   form.append('district', d.district);
+  form.append('upazila', d.upazila || '');
+  form.append('union_name', d.union_name || '');
+  form.append('village', d.village || '');
   form.append('price', d.price);
   form.append('image', d.image);
 
