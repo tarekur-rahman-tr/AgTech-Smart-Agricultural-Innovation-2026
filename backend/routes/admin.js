@@ -2,6 +2,7 @@ import { Router } from 'express';
 import pool from '../config/db.js';
 import cloudinary from '../config/cloudinary.js';
 import { requireAuth } from '../middleware/auth.js';
+import { optionalImage, uploadImage, deleteImage, deleteImages } from '../utils/images.js';
 
 const router = Router();
 
@@ -40,8 +41,18 @@ router.delete('/users/:id', async (req, res, next) => {
     if (Number(req.params.id) === req.user.id) {
       return res.status(400).json({ message: 'You cannot delete your own admin account here.' });
     }
+    // Remember the user's stored photos first, because deleting the user removes the rows
+    const photos = [];
+    for (const table of ['posts', 'questions', 'products']) {
+      const [rows] = await pool.execute(`SELECT image_public_id FROM ${table} WHERE user_id = ?`, [req.params.id]);
+      photos.push(...rows.map((r) => r.image_public_id));
+    }
+    const [owner] = await pool.execute('SELECT image_public_id FROM users WHERE id = ?', [req.params.id]);
+    photos.push(...owner.map((r) => r.image_public_id));
+
     const [result] = await pool.execute('DELETE FROM users WHERE id = ?', [req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ message: 'User not found.' });
+    await deleteImages(photos);
     res.json({ message: 'User deleted.' });
   } catch (error) { next(error); }
 });
@@ -85,8 +96,10 @@ router.get('/posts', async (_req, res, next) => {
 
 router.delete('/posts/:id', async (req, res, next) => {
   try {
+    const [rows] = await pool.execute('SELECT image_public_id FROM posts WHERE id = ?', [req.params.id]);
     const [result] = await pool.execute('DELETE FROM posts WHERE id = ?', [req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ message: 'Post not found.' });
+    await deleteImage(rows[0]?.image_public_id);
     res.json({ message: 'Post deleted.' });
   } catch (error) { next(error); }
 });
@@ -121,8 +134,10 @@ router.delete('/reports/:id', async (req, res, next) => {
 // Delete a reported question or comment (posts and products already have routes above)
 router.delete('/questions/:id', async (req, res, next) => {
   try {
+    const [rows] = await pool.execute('SELECT image_public_id FROM questions WHERE id = ?', [req.params.id]);
     const [result] = await pool.execute('DELETE FROM questions WHERE id = ?', [req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ message: 'Question not found.' });
+    await deleteImage(rows[0]?.image_public_id);
     res.json({ message: 'Question deleted.' });
   } catch (error) { next(error); }
 });
@@ -136,24 +151,36 @@ router.delete('/comments/:id', async (req, res, next) => {
 });
 
 // ---- Disease records ----
-router.post('/diseases', async (req, res, next) => {
+router.post('/diseases', optionalImage, async (req, res, next) => {
+  let uploaded;
   try {
     const { name, crop, symptoms, treatment } = req.body;
     if (![name, crop, symptoms, treatment].every((v) => v?.trim())) {
       return res.status(400).json({ message: 'Name, crop, symptoms and treatment are required.' });
     }
+
+    if (req.file) uploaded = await uploadImage(req.file.buffer, 'diseases');
+
     const [r] = await pool.execute(
-      'INSERT INTO diseases (name, crop, symptoms, treatment) VALUES (?, ?, ?, ?)',
-      [name.trim(), crop.trim(), symptoms.trim(), treatment.trim()]
+      'INSERT INTO diseases (name, crop, symptoms, treatment, image_url, image_public_id) VALUES (?, ?, ?, ?, ?, ?)',
+      [name.trim(), crop.trim(), symptoms.trim(), treatment.trim(), uploaded?.secure_url || null, uploaded?.public_id || null]
     );
-    res.status(201).json({ id: r.insertId, name: name.trim(), crop: crop.trim(), symptoms: symptoms.trim(), treatment: treatment.trim() });
-  } catch (error) { next(error); }
+    res.status(201).json({
+      id: r.insertId, name: name.trim(), crop: crop.trim(), symptoms: symptoms.trim(),
+      treatment: treatment.trim(), image_url: uploaded?.secure_url || null
+    });
+  } catch (error) {
+    await deleteImage(uploaded?.public_id);
+    next(error);
+  }
 });
 
 router.delete('/diseases/:id', async (req, res, next) => {
   try {
+    const [rows] = await pool.execute('SELECT image_public_id FROM diseases WHERE id = ?', [req.params.id]);
     const [result] = await pool.execute('DELETE FROM diseases WHERE id = ?', [req.params.id]);
     if (!result.affectedRows) return res.status(404).json({ message: 'Disease record not found.' });
+    await deleteImage(rows[0]?.image_public_id);
     res.json({ message: 'Disease record deleted.' });
   } catch (error) { next(error); }
 });

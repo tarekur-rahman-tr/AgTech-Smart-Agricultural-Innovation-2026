@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import pool from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { optionalImage, uploadImage, deleteImage } from '../utils/images.js';
 
 const router = Router();
 
 router.get('/', async (req, res, next) => {
   try {
     const [posts] = await pool.query(`
-      SELECT p.id,p.user_id,p.title,p.body,u.name AS author,u.district,p.created_at
+      SELECT p.id,p.user_id,p.title,p.body,p.image_url,u.name AS author,u.district,p.created_at
       FROM posts p JOIN users u ON u.id=p.user_id ORDER BY p.created_at DESC LIMIT 100`);
     const ids = posts.map(p => p.id);
     let comments = [];
@@ -22,14 +23,27 @@ router.get('/', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/', requireAuth, async (req, res, next) => {
+router.post('/', requireAuth, optionalImage, async (req, res, next) => {
+  let uploaded;
   try {
     const { title, body } = req.body;
     if (!title?.trim() || !body?.trim()) return res.status(400).json({ message: 'Title and body are required.' });
-    const [r] = await pool.execute('INSERT INTO posts (user_id,title,body) VALUES (?,?,?)',
-      [req.user.id,title.trim(),body.trim()]);
-    res.status(201).json({ id:r.insertId,user_id:req.user.id,title:title.trim(),body:body.trim(),author:req.user.name,district:req.user.district,comments:[] });
-  } catch (error) { next(error); }
+
+    if (req.file) uploaded = await uploadImage(req.file.buffer, 'posts');
+
+    const [r] = await pool.execute(
+      'INSERT INTO posts (user_id,title,body,image_url,image_public_id) VALUES (?,?,?,?,?)',
+      [req.user.id, title.trim(), body.trim(), uploaded?.secure_url || null, uploaded?.public_id || null]
+    );
+    res.status(201).json({
+      id: r.insertId, user_id: req.user.id, title: title.trim(), body: body.trim(),
+      image_url: uploaded?.secure_url || null,
+      author: req.user.name, district: req.user.district, comments: []
+    });
+  } catch (error) {
+    await deleteImage(uploaded?.public_id);
+    next(error);
+  }
 });
 
 router.post('/:id/comments', requireAuth, async (req, res, next) => {
@@ -80,12 +94,13 @@ router.put('/:postId/comments/:commentId', requireAuth, async (req, res, next) =
 // Only the person who wrote a post can delete it
 router.delete('/:id', requireAuth, async (req, res, next) => {
   try {
-    const [rows] = await pool.execute('SELECT user_id FROM posts WHERE id=?', [req.params.id]);
+    const [rows] = await pool.execute('SELECT user_id, image_public_id FROM posts WHERE id=?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ message: 'Post not found.' });
     if (rows[0].user_id !== req.user.id) {
       return res.status(403).json({ message: 'You can delete only your own posts.' });
     }
     await pool.execute('DELETE FROM posts WHERE id=?', [req.params.id]);
+    await deleteImage(rows[0].image_public_id);
     res.json({ message: 'Post deleted.' });
   } catch (error) { next(error); }
 });

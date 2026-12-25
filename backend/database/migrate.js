@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { dbOptions } from '../config/dbOptions.js';
+import { addMissingColumns } from '../config/ensureTables.js';
 
 // Usage: npm run migrate
 // Creates the database and every table from schema.sql. Safe to run again:
@@ -25,6 +26,7 @@ try {
 }
 await connection.query(`USE \`${dbName}\``);
 await connection.query(sql);
+await addMissingColumns(connection, dbName);
 const [tables] = await connection.query('SHOW TABLES');
 console.log(`Database "${dbName}" is ready with ${tables.length} tables.`);
 await connection.end();

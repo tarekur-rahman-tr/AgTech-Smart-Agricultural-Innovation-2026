@@ -59,10 +59,18 @@ export const getDiseases = () => run(() => mock.diseases, () => http.get('/disea
 // ---- Community ----
 export const getPosts = () => run(() => [...mock.posts], () => http.get('/posts'));
 export const createPost = (d) => run(() => {
-  const p = { id: Date.now(), ...d, author: 'You', district: '', comments: [] };
+  const { image, ...rest } = d;
+  const p = { id: Date.now(), ...rest, author: 'You', district: '', comments: [] };
   mock.posts.unshift(p);
   return p;
-}, () => http.post('/posts', d));
+}, () => {
+  if (!d.image) return http.post('/posts', { title: d.title, body: d.body });
+  const form = new FormData();
+  form.append('title', d.title);
+  form.append('body', d.body);
+  form.append('image', d.image);
+  return http.post('/posts', form);
+});
 export const addComment = (postId, text) => run(() => {
   const post = mock.posts.find((p) => p.id === postId);
   post.comments.push({ id: Date.now(), author: 'You', text });
@@ -71,11 +79,17 @@ export const addComment = (postId, text) => run(() => {
 
 // ---- Ask agronomist ----
 export const getQuestions = () => run(() => [...mock.questions], () => http.get('/questions'));
-export const askQuestion = (question) => run(() => {
+export const askQuestion = (question, image) => run(() => {
   const q = { id: Date.now(), question, answer: '', status: 'pending', agronomist: '' };
   mock.questions.unshift(q);
   return q;
-}, () => http.post('/questions', { question }));
+}, () => {
+  if (!image) return http.post('/questions', { question });
+  const form = new FormData();
+  form.append('question', question);
+  form.append('image', image);
+  return http.post('/questions', form);
+});
 
 export const answerQuestion = (id, answer) => run(() => {
   const q = mock.questions.find((x) => x.id === id);
@@ -187,7 +201,14 @@ export const detectDisease = (file, crop) => run(
 export const adminStats = () => run(() => ({ users: 0, products: 0, posts: 0, pendingQuestions: 0 }), () => http.get('/admin/stats'));
 export const adminList = (what) => run(() => [], () => http.get(`/admin/${what}`));
 export const adminDelete = (what, id) => run(() => ({}), () => http.delete(`/admin/${what}/${id}`));
-export const adminAddDisease = (d) => run(() => ({}), () => http.post('/admin/diseases', d));
+export const adminAddDisease = (d) => run(() => ({}), () => {
+  const { image, ...text } = d;
+  if (!image) return http.post('/admin/diseases', text);
+  const form = new FormData();
+  Object.entries(text).forEach(([key, value]) => form.append(key, value));
+  form.append('image', image);
+  return http.post('/admin/diseases', form);
+});
 
 export const getDetectionStatus = () => run(
   () => ({ online: true, modelsReady: true, availableCrops: [] }),

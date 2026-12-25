@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLang } from '../i18n/LanguageContext.jsx';
 import Loader from '../components/Loader.jsx';
 import OptionsMenu from '../components/OptionsMenu.jsx';
+import ImagePicker from '../components/ImagePicker.jsx';
 import { askAndReport } from '../components/reportHelper.js';
 
 export default function AskExpert() {
@@ -16,6 +17,7 @@ export default function AskExpert() {
   const [draft, setDraft] = useState('');
   const [items, setItems] = useState([]);
   const [text, setText] = useState('');
+  const [photo, setPhoto] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -26,9 +28,14 @@ export default function AskExpert() {
     e.preventDefault();
     if (text.trim().length < 10) return setError(t('ask_err_short'));
     setError('');
-    await askQuestion(text.trim());
-    setText('');
-    load();
+    try {
+      await askQuestion(text.trim(), photo);
+      setText('');
+      setPhoto(null);
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || t('ask_err_send'));
+    }
   };
 
   const saveEdit = async () => {
@@ -73,6 +80,7 @@ export default function AskExpert() {
         <label>{t('ask_label')}
           <textarea className="input" rows="4" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ask_placeholder')} />
         </label>
+        <ImagePicker file={photo} onChange={setPhoto} onError={setError} />
         <button className="btn" style={{ alignSelf: 'flex-start' }}>{t('ask_send')}</button>
       </form>}
       {error && <div className="alert" role="alert">{error}</div>}
@@ -88,6 +96,7 @@ export default function AskExpert() {
               </div>
             </div>
           ) : (
+            <>
             <div className="card-top">
               <h3>{q.question}</h3>
               {user && q.user_id === user.id && (
@@ -103,6 +112,12 @@ export default function AskExpert() {
                 <OptionsMenu onReport={() => askAndReport(t, 'question', q.id)} />
               )}
             </div>
+            {q.image_url && (
+              <a href={q.image_url} target="_blank" rel="noopener noreferrer">
+                <img className="attach" src={q.image_url} alt={t('img_attached')} loading="lazy" />
+              </a>
+            )}
+            </>
           )}
           {q.status === 'answered'
             ? <p><strong>{q.agronomist || t('ask_agronomist')}:</strong> {q.answer}</p>

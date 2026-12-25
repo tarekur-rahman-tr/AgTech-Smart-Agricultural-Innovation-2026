@@ -29,7 +29,11 @@ export default function Diseases() {
       <div className="grid">
         {shown.map((d) => (
           <div className="card" key={d.id}>
-            <div className="ph">Photo</div>
+            <div className="ph">
+              {d.image_url
+                ? <img src={d.image_url} alt={d.name} loading="lazy" />
+                : t('mk_photo')}
+            </div>
             <h3>{d.name}</h3>
             <p className="muted">{d.crop}</p>
             <button className="btn outline small" aria-expanded={openId === d.id} onClick={() => setOpenId(openId === d.id ? null : d.id)}>

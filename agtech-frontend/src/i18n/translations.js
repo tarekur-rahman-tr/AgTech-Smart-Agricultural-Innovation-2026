@@ -350,6 +350,30 @@ const translations = {
   weather_loc_unsupported: { en: 'Your browser cannot find your location.', bn: 'আপনার ব্রাউজার অবস্থান জানতে পারে না।' },
   weather_loc_denied: { en: 'Location permission was denied. Please allow it, or choose an area.', bn: 'অবস্থানের অনুমতি দেওয়া হয়নি। অনুমতি দিন, অথবা এলাকা বেছে নিন।' },
   weather_loc_fail: { en: 'Could not get your location. Try again, or choose an area.', bn: 'অবস্থান পাওয়া যায়নি। আবার চেষ্টা করুন, অথবা এলাকা বেছে নিন।' },
+
+  // ---- Photos ----
+  img_add: { en: 'Add photo', bn: 'ছবি যোগ করুন' },
+  img_change: { en: 'Change photo', bn: 'ছবি বদলান' },
+  img_remove: { en: 'Remove photo', bn: 'ছবি সরান' },
+  img_preview: { en: 'Photo preview', bn: 'ছবির প্রিভিউ' },
+  img_attached: { en: 'Attached photo', bn: 'সংযুক্ত ছবি' },
+  img_hint: { en: 'JPG, PNG or WebP, up to 5 MB', bn: 'JPG, PNG বা WebP, সর্বোচ্চ ৫ এমবি' },
+
+  // ---- Live camera ----
+  cam_take: { en: 'Take live photo', bn: 'লাইভ ছবি তুলুন' },
+  cam_title: { en: 'Take a photo of the leaf', bn: 'পাতার ছবি তুলুন' },
+  cam_starting: { en: 'Starting the camera...', bn: 'ক্যামেরা চালু হচ্ছে...' },
+  cam_capture: { en: 'Capture', bn: 'ছবি তুলুন' },
+  cam_retake: { en: 'Retake', bn: 'আবার তুলুন' },
+  cam_use: { en: 'Use this photo', bn: 'এই ছবিটি ব্যবহার করুন' },
+  cam_close: { en: 'Close', bn: 'বন্ধ করুন' },
+  cam_phone: { en: 'Open phone camera app', bn: 'ফোনের ক্যামেরা অ্যাপ খুলুন' },
+  cam_denied: { en: 'Camera permission was denied. Allow the camera for this site, or choose a photo instead.', bn: 'ক্যামেরার অনুমতি দেওয়া হয়নি। এই সাইটের জন্য ক্যামেরা চালু করুন, অথবা গ্যালারি থেকে ছবি বেছে নিন।' },
+  cam_none: { en: 'No camera was found on this device.', bn: 'এই ডিভাইসে কোনো ক্যামেরা পাওয়া যায়নি।' },
+  cam_unsupported: { en: 'This browser cannot open the camera here. The camera needs https or localhost.', bn: 'এই ব্রাউজার এখানে ক্যামেরা খুলতে পারছে না। ক্যামেরার জন্য https বা localhost লাগে।' },
+  cam_error: { en: 'Could not start the camera. Another app may be using it.', bn: 'ক্যামেরা চালু করা যায়নি। অন্য কোনো অ্যাপ হয়তো ব্যবহার করছে।' },
+  com_err_photo: { en: 'Could not post. Try again.', bn: 'পোস্ট করা যায়নি। আবার চেষ্টা করুন।' },
+  ask_err_send: { en: 'Could not send the question. Try again.', bn: 'প্রশ্ন পাঠানো যায়নি। আবার চেষ্টা করুন।' },
 };
 
 export default translations;

@@ -1,8 +1,9 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { detectDisease, getDetectionHistory, getDetectionStatus } from '../services/api.js';
 import Loader from '../components/Loader.jsx';
+import CameraCapture from '../components/CameraCapture.jsx';
 import { useLang } from '../i18n/LanguageContext.jsx';
 
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -47,8 +48,11 @@ export default function AIDetection() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const choose = (e) => {
-    const f = e.target.files[0];
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const phoneCamera = useRef(null);
+
+  // Used for a photo from the gallery, from the live camera, or from the phone's camera app
+  const acceptFile = (f) => {
     if (!f) return;
 
     if (!TYPES.includes(f.type)) {
@@ -63,6 +67,21 @@ export default function AIDetection() {
     setResult(null);
     setFile(f);
     setPreview(URL.createObjectURL(f));
+  };
+
+  // Free the old preview picture whenever it is replaced or the page closes
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const choose = (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    acceptFile(f);
+  };
+
+  // Live camera when the browser allows it, otherwise the phone's own camera app
+  const takePhoto = () => {
+    if (navigator.mediaDevices?.getUserMedia) setCameraOpen(true);
+    else phoneCamera.current?.click();
   };
 
   const detect = async () => {
@@ -171,6 +190,20 @@ export default function AIDetection() {
             />
           </label>
 
+          <button type="button" className="btn outline" onClick={takePhoto}>
+            {t('cam_take')}
+          </button>
+          <input
+            ref={phoneCamera}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            onChange={choose}
+            style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+
           <button
             className="btn"
             onClick={detect}
@@ -265,6 +298,14 @@ export default function AIDetection() {
           </p>
         ))}
       </div>
+
+      {cameraOpen && (
+        <CameraCapture
+          onCapture={(f) => { setCameraOpen(false); acceptFile(f); }}
+          onClose={() => setCameraOpen(false)}
+          onUsePhoneCamera={() => { setCameraOpen(false); phoneCamera.current?.click(); }}
+        />
+      )}
     </div>
   );
 }

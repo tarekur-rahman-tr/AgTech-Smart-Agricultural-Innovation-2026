@@ -51,7 +51,9 @@ CREATE TABLE IF NOT EXISTS diseases (
   name VARCHAR(160) NOT NULL,
   crop VARCHAR(120) NOT NULL,
   symptoms TEXT NOT NULL,
-  treatment TEXT NOT NULL
+  treatment TEXT NOT NULL,
+  image_url VARCHAR(500) NULL,
+  image_public_id VARCHAR(255) NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS posts (
@@ -59,6 +61,8 @@ CREATE TABLE IF NOT EXISTS posts (
   user_id BIGINT UNSIGNED NOT NULL,
   title VARCHAR(180) NOT NULL,
   body TEXT NOT NULL,
+  image_url VARCHAR(500) NULL,
+  image_public_id VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   INDEX idx_posts_created (created_at)
@@ -82,6 +86,8 @@ CREATE TABLE IF NOT EXISTS questions (
   answer TEXT NULL,
   status ENUM('pending','answered') NOT NULL DEFAULT 'pending',
   answered_by BIGINT UNSIGNED NULL,
+  image_url VARCHAR(500) NULL,
+  image_public_id VARCHAR(255) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_questions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_questions_answerer FOREIGN KEY (answered_by) REFERENCES users(id) ON DELETE SET NULL,

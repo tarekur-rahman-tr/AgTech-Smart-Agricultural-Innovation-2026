@@ -89,6 +89,8 @@ database failed after deploying. Every part needs an online home:
 | `Access denied for user` | Wrong `DB_USER` / `DB_PASSWORD` |
 | `Unknown database` | Run `npm run migrate` |
 | Login works locally but not online (CORS error) | `CLIENT_ORIGIN` does not match the frontend address |
-| Images fail to upload | `CLOUDINARY_*` values missing |
+| Images fail to upload (products, posts, questions, disease records) | `CLOUDINARY_*` values missing in `backend/.env` |
+| "Take live photo" says the camera needs https or localhost | Open the site as `http://localhost:5173` on the same computer, or use the https address after deploying. On a phone, the button then opens the phone's own camera app |
+| After updating the code, posts/questions/diseases give a database error about `image_url` | The new photo columns are missing. Start the backend once (it adds them), or run `npm run migrate`. On Vercel the backend cannot do this by itself, so run `npm run migrate` from your own computer against the hosted database |
 | Disease detection fails | AI service is not running, or `AI_SERVICE_URL` is wrong. The detection page shows a red notice when the AI service is offline |
 | Detection says "model for Rice is not ready" | That model could not be downloaded (no internet on first start). Check `/health`, fix the connection, restart the AI service |

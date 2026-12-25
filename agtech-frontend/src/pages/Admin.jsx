@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminStats, adminList, adminDelete, adminAddDisease, getDiseases } from '../services/api.js';
 import Loader from '../components/Loader.jsx';
+import ImagePicker from '../components/ImagePicker.jsx';
 import { useLang } from '../i18n/LanguageContext.jsx';
 
 const tabs = [
@@ -21,6 +22,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [disease, setDisease] = useState(emptyDisease);
+  const [diseaseImage, setDiseaseImage] = useState(null);
 
   const loadStats = () => adminStats().then(setStats).catch(() => {});
 
@@ -55,8 +57,9 @@ export default function Admin() {
     e.preventDefault();
     setError('');
     try {
-      await adminAddDisease(disease);
+      await adminAddDisease({ ...disease, image: diseaseImage });
       setDisease(emptyDisease);
+      setDiseaseImage(null);
       loadRows('diseases');
     } catch (err) {
       setError(err.response?.data?.message || 'Could not add the disease.');
@@ -124,6 +127,7 @@ export default function Admin() {
           <input className="input" placeholder={t('adm_crop')} value={disease.crop} onChange={(e) => setDisease({ ...disease, crop: e.target.value })} />
           <textarea className="input" rows="2" placeholder={t('adm_symptoms')} value={disease.symptoms} onChange={(e) => setDisease({ ...disease, symptoms: e.target.value })} />
           <textarea className="input" rows="2" placeholder={t('adm_treatment')} value={disease.treatment} onChange={(e) => setDisease({ ...disease, treatment: e.target.value })} />
+          <ImagePicker file={diseaseImage} onChange={setDiseaseImage} onError={setError} />
           <button className="btn" style={{ alignSelf: 'flex-start' }}>{t('adm_add_btn')}</button>
         </form>
       )}

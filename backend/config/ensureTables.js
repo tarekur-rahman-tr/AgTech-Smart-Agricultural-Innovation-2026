@@ -26,8 +26,31 @@ const statements = [
   ) ENGINE=InnoDB`
 ];
 
+// Columns added after the first version. Existing tables get them without losing any data.
+const newColumns = [
+  ['posts', 'image_url', 'VARCHAR(500) NULL'],
+  ['posts', 'image_public_id', 'VARCHAR(255) NULL'],
+  ['questions', 'image_url', 'VARCHAR(500) NULL'],
+  ['questions', 'image_public_id', 'VARCHAR(255) NULL'],
+  ['diseases', 'image_url', 'VARCHAR(500) NULL'],
+  ['diseases', 'image_public_id', 'VARCHAR(255) NULL']
+];
+
+export async function addMissingColumns(db, databaseName) {
+  for (const [table, column, definition] of newColumns) {
+    const [found] = await db.query(
+      'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [databaseName, table, column]
+    );
+    if (!found.length) {
+      await db.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+    }
+  }
+}
+
 export default async function ensureTables() {
   for (const sql of statements) {
     await pool.query(sql);
   }
+  await addMissingColumns(pool, process.env.DB_NAME || 'agtech');
 }

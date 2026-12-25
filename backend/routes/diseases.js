@@ -14,7 +14,7 @@ router.get(
       const q = `%${String(req.query.q || '').trim()}%`;
 
       const [rows] = await pool.execute(
-        'SELECT id,name,crop,symptoms,treatment FROM diseases WHERE name LIKE ? OR crop LIKE ? ORDER BY name',
+        'SELECT id,name,crop,symptoms,treatment,image_url FROM diseases WHERE name LIKE ? OR crop LIKE ? ORDER BY name',
         [q, q]
       );
 

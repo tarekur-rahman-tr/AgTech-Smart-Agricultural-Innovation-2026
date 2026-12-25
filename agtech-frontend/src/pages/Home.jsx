@@ -45,6 +45,7 @@ export default function Home() {
               <p className="big-temp">{weather.temp}°C</p>
               <p className="muted">{weather.condition}</p>
               {weather.alert && <div className="alert">{weather.alert}</div>}
+              {weather.upazilaNotFound && <p className="muted" style={{ fontSize: 14 }}>{t('weather_fallback')}</p>}
             </>
           ) : <p className="muted">{t('home_weather_na')}</p>}
         </div>

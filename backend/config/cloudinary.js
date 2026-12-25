@@ -7,4 +7,5 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-export default cloudinary;
+// Tests can put a fake on globalThis.__TEST_CLOUDINARY__ so no real upload happens
+export default globalThis.__TEST_CLOUDINARY__ || cloudinary;

@@ -4,6 +4,7 @@ import { getPosts, createPost, addComment, deletePost, deleteComment, editPost, 
 import { useAuth } from '../context/AuthContext.jsx';
 import Loader from '../components/Loader.jsx';
 import OptionsMenu from '../components/OptionsMenu.jsx';
+import ImagePicker from '../components/ImagePicker.jsx';
 import { askAndReport } from '../components/reportHelper.js';
 import { useLang } from '../i18n/LanguageContext.jsx';
 
@@ -78,6 +79,11 @@ function Post({ post, canComment, onChange, me }) {
             )}
           </div>
           <p className="muted">{post.body}</p>
+          {post.image_url && (
+            <a href={post.image_url} target="_blank" rel="noopener noreferrer">
+              <img className="attach" src={post.image_url} alt={t('img_attached')} loading="lazy" />
+            </a>
+          )}
         </>
       )}
       <p className="muted" style={{ fontSize: 14 }}>{post.author}{post.district && ` · ${post.district}`} · {post.comments.length} {t('com_comments')}</p>
@@ -129,7 +135,7 @@ export default function Community() {
   const { user } = useAuth();
   const { t } = useLang();
   const [posts, setPosts] = useState([]);
-  const [form, setForm] = useState({ title: '', body: '' });
+  const [form, setForm] = useState({ title: '', body: '', image: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -140,9 +146,13 @@ export default function Community() {
     e.preventDefault();
     if (!form.title.trim() || !form.body.trim()) return setError(t('com_err_empty'));
     setError('');
-    await createPost(form);
-    setForm({ title: '', body: '' });
-    load();
+    try {
+      await createPost(form);
+      setForm({ title: '', body: '', image: null });
+      load();
+    } catch (err) {
+      setError(err.response?.data?.message || t('com_err_photo'));
+    }
   };
 
   return (
@@ -154,6 +164,7 @@ export default function Community() {
           <label>{t('com_share')}
             <textarea className="input" rows="3" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />
           </label>
+          <ImagePicker file={form.image} onChange={(image) => setForm({ ...form, image })} onError={setError} />
           <button className="btn" style={{ alignSelf: 'flex-start' }}>{t('com_post')}</button>
         </form>
       ) : <div className="ok"><Link to="/login">{t('nav_login')}</Link> {t('com_login_to_share')}</div>}

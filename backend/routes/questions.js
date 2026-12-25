@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import pool from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
+import { optionalImage, uploadImage, deleteImage } from '../utils/images.js';
 
 const router = Router();
 
@@ -9,7 +10,7 @@ const router = Router();
 router.get('/', requireAuth, async (_req, res, next) => {
   try {
     const [rows] = await pool.query(`
-      SELECT q.id, q.user_id, q.question, q.answer, q.status,
+      SELECT q.id, q.user_id, q.question, q.image_url, q.answer, q.status,
       a.name AS agronomist
       FROM questions q
       LEFT JOIN users a ON a.id = q.answered_by
@@ -32,7 +33,9 @@ router.post(
   '/',
   requireAuth,
   requireRole('farmer'),
+  optionalImage,
   async (req, res, next) => {
+    let uploaded;
     try {
       const { question } = req.body;
 
@@ -42,21 +45,25 @@ router.post(
         });
       }
 
+      if (req.file) uploaded = await uploadImage(req.file.buffer, 'questions');
+
       const [r] = await pool.execute(
-        'INSERT INTO questions (user_id, question) VALUES (?, ?)',
-        [req.user.id, question.trim()]
+        'INSERT INTO questions (user_id, question, image_url, image_public_id) VALUES (?, ?, ?, ?)',
+        [req.user.id, question.trim(), uploaded?.secure_url || null, uploaded?.public_id || null]
       );
 
       res.status(201).json({
         id: r.insertId,
         user_id: req.user.id,
         question: question.trim(),
+        image_url: uploaded?.secure_url || null,
         answer: '',
         status: 'pending',
         agronomist: ''
       });
 
     } catch (error) {
+      await deleteImage(uploaded?.public_id);
       next(error);
     }
   }
@@ -85,12 +92,13 @@ router.put('/:id', requireAuth, async (req, res, next) => {
 // Only the person who asked can delete their question
 router.delete('/:id', requireAuth, async (req, res, next) => {
   try {
-    const [rows] = await pool.execute('SELECT user_id FROM questions WHERE id = ?', [req.params.id]);
+    const [rows] = await pool.execute('SELECT user_id, image_public_id FROM questions WHERE id = ?', [req.params.id]);
     if (!rows.length) return res.status(404).json({ message: 'Question not found.' });
     if (rows[0].user_id !== req.user.id) {
       return res.status(403).json({ message: 'You can delete only your own questions.' });
     }
     await pool.execute('DELETE FROM questions WHERE id = ?', [req.params.id]);
+    await deleteImage(rows[0].image_public_id);
     res.json({ message: 'Question deleted.' });
   } catch (error) { next(error); }
 });
